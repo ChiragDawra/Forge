@@ -72,10 +72,10 @@ async function open(name, { link, profile = {} } = {}) {
     else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
     else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
   });
-  const send = (method, params = {}) =>
+  const send = (method, params = {}, ms = 20_000) =>
     new Promise((done, fail) => {
       const id = ++n;
-      const timer = setTimeout(() => fail(new Error(`${name}: no answer to ${method}`)), 20_000);
+      const timer = setTimeout(() => fail(new Error(`${name}: no answer to ${method}`)), ms);
       waiting.set(id, (m) => (clearTimeout(timer), m.error ? fail(new Error(m.error.message)) : done(m.result)));
       ws.send(JSON.stringify({ id, method, params }));
     });
@@ -126,8 +126,14 @@ async function open(name, { link, profile = {} } = {}) {
   };
   app.shot = async (file) => {
     if (!shots) return;
-    const { data } = await send('Page.captureScreenshot', { format: 'png' });
-    writeFileSync(join(shots, `${file}.png`), Buffer.from(data, 'base64'));
+    try {
+      await send('Page.bringToFront');
+      const { data } = await send('Page.captureScreenshot', { format: 'png' }, 5_000);
+      writeFileSync(join(shots, `${file}.png`), Buffer.from(data, 'base64'));
+    } catch (e) {
+      // Without a graphics chip a covered window may never be drawn. The picture is an extra, not a check.
+      say(`no picture ${file}: ${e.message}`);
+    }
   };
   /** Close like the person would. True when it went by itself. */
   app.quit = async (ms = 28_000) => {
@@ -158,7 +164,7 @@ async function practice() {
   await a.press('Start');
   await a.see(/[1-5] of 6 merged/);
   const fps = await a.js(`let n = 0; const end = performance.now() + 2000;
-    return new Promise((done) => { const f = (t) => { n++; t < end ? requestAnimationFrame(f) : done(n / 2); }; requestAnimationFrame(f); });`);
+    return new Promise((done) => { setTimeout(() => done(0), 5000); const f = (t) => { n++; t < end ? requestAnimationFrame(f) : done(n / 2); }; requestAnimationFrame(f); });`);
   await a.shot('3-running');
   await a.see('Finished: 6 tasks merged', 60_000);
   await sleep(1200);
@@ -168,7 +174,7 @@ async function practice() {
   await a.press('Messages');
   await a.see('Prices are whole numbers in cents.');
   await a.shot('5-board');
-  say(`practice run finished, drawn at ${Math.round(fps)} frames per second`);
+  say(`practice run finished, ${fps ? `drawn at ${Math.round(fps)} frames per second` : 'its window was covered and not drawn'}`);
   await a.leave();
   await a.see('Create a team');
   check(await a.quit(), 'the app did not close');

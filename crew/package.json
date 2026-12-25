@@ -5,6 +5,12 @@
   "type": "module",
   "private": true,
   "author": "Chirag Dawra",
+  "homepage": "https://github.com/ChiragDawra/Forge",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChiragDawra/Forge.git",
+    "directory": "crew"
+  },
   "license": "MIT",
   "main": "./out/main/index.js",
   "bin": {

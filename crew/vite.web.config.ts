@@ -17,6 +17,8 @@ const licences: Plugin = {
 export default defineConfig(({ mode }) => ({
   root: resolve(mode === 'window' ? 'src/desktop/renderer' : 'src/web'),
   plugins: [react(), licences],
+  // Not even look for PostCSS settings: on Windows the search finds those of the other app in this repository.
+  css: { postcss: {} },
   server: { port: 5199, strictPort: true, host: '127.0.0.1' },
   // Nothing inline as data: the page's own rules (PAGE_HEADERS) allow fonts only as files.
   build: { outDir: resolve('out/web'), emptyOutDir: true, assetsInlineLimit: 0 },

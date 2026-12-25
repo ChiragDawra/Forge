@@ -29,6 +29,8 @@ export default defineConfig({
   renderer: {
     root: resolve('src/desktop/renderer'),
     plugins: [react(), contentPolicy],
+    // Not even look for PostCSS settings: on Windows the search finds those of the other app in this repository.
+    css: { postcss: {} },
     build: { rollupOptions: { input: { index: resolve('src/desktop/renderer/index.html') } } },
   },
 });
