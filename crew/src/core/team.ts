@@ -429,7 +429,13 @@ export class Team extends EventEmitter {
   private watch(): void {
     if (this.checker) clearInterval(this.checker);
     this.checkedAt = Date.now();
-    this.checker = setInterval(() => void this.check(), this.t.checkMs);
+    // Never two looks at once: with a slow git server they would pile up, and merges wait behind them.
+    let looking = false;
+    this.checker = setInterval(() => {
+      if (looking) return;
+      looking = true;
+      void this.check().finally(() => (looking = false));
+    }, this.t.checkMs);
     this.checker.unref();
   }
 

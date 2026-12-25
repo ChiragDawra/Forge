@@ -11,16 +11,19 @@ afterEach(async () => {
 });
 const keep = (t: Team) => (open.push(t), t);
 
-const timings = { checkMs: 250, pollMs: 100, graceMs: 300, stepMs: 700, challengeMs: 900 };
+// Whoever is faster may take over. These tests need to know who it is, so the next in line gets a head start
+// that is long enough for a computer where every git command takes half a second.
+const timings = { checkMs: 250, pollMs: 100, graceMs: 300, stepMs: 10_000, challengeMs: 900 };
 const options = (name: string, more: Partial<TeamOptions> = {}): TeamOptions => ({
   profile: profile(name), providers: MOCK, approve: async () => true, home: tmp(`home-${name}-`), port: 0, listen: '127.0.0.1', address: () => '127.0.0.1', timings, hub: { graceMs: 600, retryMs: 100 }, saveMs: 200, boxMs: 50, ...more,
 });
 
-async function three() {
+async function three(own: Partial<typeof timings> = {}, graceMs = 600) {
   const { root, remote } = makeRemote();
-  const asha = keep(await Team.host(options('Asha'), { name: 'Shop', remote }));
-  const ben = keep(await Team.join(options('Ben'), { invite: asha.invite() }));
-  const cleo = keep(await Team.join(options('Cleo'), { invite: asha.invite() }));
+  const more = { timings: { ...timings, ...own }, hub: { graceMs, retryMs: 100 } };
+  const asha = keep(await Team.host(options('Asha', more), { name: 'Shop', remote }));
+  const ben = keep(await Team.join(options('Ben', more), { invite: asha.invite() }));
+  const cleo = keep(await Team.join(options('Cleo', more), { invite: asha.invite() }));
   await waitFor(() => cleo.agent.state!.members.length === 3 && ben.agent.state!.members.length === 3);
   return { root, remote, asha, ben, cleo };
 }
@@ -28,7 +31,8 @@ const hubs = (...t: Team[]) => t.filter((x) => x.hub).length;
 
 describe('the main laptop disappears', () => {
   it('the next in line takes over, the other follows, and running work goes on', async () => {
-    const { root, remote, asha, ben, cleo } = await three();
+    // Cleo needs a moment to find the new meeting point, and must not lose its task meanwhile.
+    const { root, remote, asha, ben, cleo } = await three({}, 10_000);
     let release = () => {};
     const gate = new Promise<void>((r) => (release = r));
     let runs = 0;
@@ -49,13 +53,23 @@ describe('the main laptop disappears', () => {
         expect(cleo.hub).toBeUndefined();
         expect(cleo.status).toMatchObject({ link: 'online', host: false });
         release();
-        await waitFor(() => ben.hub!.phase === 'finished', 15_000);
+        await waitFor(() => ben.hub!.phase === 'finished', 60_000);
         expect(runs).toBe(1); // Cleo kept its task the whole time
         expect(ben.hub!.tasks.map((t) => t.state)).toEqual(['merged', 'merged']);
         const dir = checkout(root, remote);
         expect(existsSync(join(dir, 'long.js')) && existsSync(join(dir, 'later.js'))).toBe(true);
       },
     );
+  }, 150_000);
+
+  it('when two try at the same moment, exactly one takes over and the other follows it', async () => {
+    const { asha, ben, cleo } = await three({ stepMs: 0 });
+    asha.cut();
+    await waitFor(() => hubs(ben, cleo) > 0 && ben.agent.connected && cleo.agent.connected, 40_000, 'one of them to take over');
+    expect(hubs(ben, cleo)).toBe(1);
+    const [main, other] = ben.hub ? [ben, cleo] : [cleo, ben];
+    expect(main.hub!.epoch).toBe(2);
+    expect(other.agent.state!.hub).toBe(main.memberId);
   });
 
   it('work of the lost laptop moves to the others, with what it had saved', async () => {
@@ -74,11 +88,11 @@ describe('the main laptop disappears', () => {
         await asha.hub!.run({ contracts: 'c', tasks: [task('app', ['app.js'], { assignee: 'Asha' })] });
         await waitFor(() => !!ben.agent.state!.tasks[0]?.saved);
         asha.cut();
-        await waitFor(() => ben.hub?.phase === 'finished', 20_000);
+        await waitFor(() => ben.hub?.phase === 'finished', 60_000);
         expect(readFileSync(join(checkout(root, remote), 'app.js'), 'utf8')).toBe('half\nwhole\n');
       },
     );
-  });
+  }, 150_000);
 
   it('comes back as a member after sleeping through the takeover, and merges nothing meanwhile', async () => {
     const { asha, ben, cleo } = await three();
@@ -129,6 +143,23 @@ describe('the main laptop disappears', () => {
     await new Promise((r) => setTimeout(r, 2000));
     expect(ben.hub).toBeUndefined();
     expect(asha.hub).toBeDefined();
+  });
+
+  it('looks into git once at a time, however slow the server is', async () => {
+    const { asha } = await three();
+    const store = (asha as any).store();
+    const read = store.read.bind(store);
+    let now = 0;
+    let most = 0;
+    let looks = 0;
+    store.read = async () => {
+      looks++;
+      most = Math.max(most, ++now);
+      await new Promise((r) => setTimeout(r, 900)); // more than three times as long as the pause between two looks
+      return read().finally(() => now--);
+    };
+    await waitFor(() => looks >= 3);
+    expect(most).toBe(1);
   });
 
   it('opens a new meeting point when only the relay is lost', async () => {

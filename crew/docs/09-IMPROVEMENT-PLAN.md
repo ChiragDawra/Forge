@@ -31,6 +31,7 @@ Not only by reading code, but by being the people who use it, by hand and in aut
 | 11 | A fast laptop could start a task before the newest brief had reached it | The worker did not know what had just been merged. Found by the first run on Linux | The brief always goes out before the task |
 | 12 | On Windows the app could not be built from source, because the build picked up settings of the other app in this repository | No installer for Windows. Found by the first run there | Both builds use only their own settings |
 | 13 | Installed from the `.deb`, the app did not start on Ubuntu 23.10 and newer, which forbids programs the namespaces Chromium's sandbox needs | Nobody with a new Ubuntu could have used the download. Found by installing the files of the first draft release | The package brings an AppArmor profile that allows them for this app, and removes it again |
+| 14 | With a slow or stalled connection, the main laptop's looks into git and the saves of unfinished work piled up | Merges and finished work waited behind them. Found while looking into a takeover test that failed on Windows now and then | The next look or save starts only when the last one is done. In version 0.1.0 this is not fixed yet |
 
 ## 3. Built in this round
 

@@ -599,8 +599,14 @@ export class Agent extends EventEmitter {
       tree = next;
       this.send({ type: 'saved', taskId: task.id, lease: task.lease });
     };
+    // One at a time: when the network stalls, saves would pile up, and the finished work would wait behind them.
+    let busy = false;
     const saver = setInterval(() => {
-      saving = saving.then(save).catch((e) => this.log(`${task.id}: progress not saved: ${(e as Error).message.slice(0, 160)}`));
+      if (busy) return;
+      busy = true;
+      saving = save()
+        .catch((e) => this.log(`${task.id}: progress not saved: ${(e as Error).message.slice(0, 160)}`))
+        .finally(() => (busy = false));
     }, this.o.saveMs ?? 45_000);
 
     try {
