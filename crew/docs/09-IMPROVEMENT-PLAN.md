@@ -30,6 +30,7 @@ Not only by reading code, but by being the people who use it, by hand and in aut
 | 10 | On a computer where nobody has told git a name, a merge conflict could not be repaired | The task failed after two tries. Found by the first run on Linux and Windows | The app brings its own name for this step too, and a merge that fails for another reason is no longer taken for a conflict |
 | 11 | A fast laptop could start a task before the newest brief had reached it | The worker did not know what had just been merged. Found by the first run on Linux | The brief always goes out before the task |
 | 12 | On Windows the app could not be built from source, because the build picked up settings of the other app in this repository | No installer for Windows. Found by the first run there | Both builds use only their own settings |
+| 13 | Installed from the `.deb`, the app did not start on Ubuntu 23.10 and newer, which forbids programs the namespaces Chromium's sandbox needs | Nobody with a new Ubuntu could have used the download. Found by installing the files of the first draft release | The package brings an AppArmor profile that allows them for this app, and removes it again |
 
 ## 3. Built in this round
 

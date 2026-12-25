@@ -14,7 +14,7 @@ Each stage ended with its tests passing before the next began.
 | 8 | Packages for three systems | P1 | all built on GitHub; only the one for Apple silicon was opened and used |
 | 9 | Identity keys, worker studio, effort, teams of 15 | O8, O9, G6 | done |
 | 10 | Phone page: signing in, steering, the code to scan | M1 to M4 | done; not on a real phone, no website deployed |
-| 11 | Licence, notices, release workflow, sharing guide | P3 | done; the draft release, which a tag starts, was not tried |
+| 11 | Licence, notices, release workflow, sharing guide | P3 | done; [0.1.0](https://github.com/ChiragDawra/Forge/releases/tag/crew-v0.1.0) was made with it |
 
 The ids are those of the [requirements](02-PRD.md).
 
@@ -86,6 +86,7 @@ On GitHub's computers, the same day ([run](https://github.com/ChiragDawra/Forge/
 | `npm run smoke`, app from source | passed | passed | passed |
 | Other copy leads after the main one was killed | 31.9 s | 33.4 s | 30.4 s |
 | Installers built | dmg and zip, Apple silicon and Intel | exe | AppImage, deb |
+| Installed from them, then the [app run](https://github.com/ChiragDawra/Forge/actions/runs/51827896970) | passed, dmg on both chips | passed, exe | passed, deb on Ubuntu 24.04 and 26.04, and AppImage |
 
 The 10 tests missing on Windows start stand-ins for the AI tools, which are written for macOS and Linux. On Windows and Linux the animation was covered by another window, so its speed was not measured. The 10 relay tests passed as well.
 
@@ -98,7 +99,7 @@ The first two runs failed and led to three fixes: numbers 10 to 12 in the [impro
 - A physical phone, and the page as an icon on its home screen.
 - The Gemini CLI. Codex and Antigravity only outside a team.
 - A website of one's own, a deployed Cloudflare relay, and the Docker image. The build steps of the image were run by hand without Docker.
-- Opening an installer on another computer. All were built, but only the app for Apple silicon was started.
+- The question that macOS and Windows ask at the first start of an unsigned app. GitHub's computers do not show it.
 - How many real AI tools one laptop can run at the same time.
 - A screen reader.
 

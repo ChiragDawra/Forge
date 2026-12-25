@@ -279,7 +279,7 @@ So contracts, plan, notes and shared skills are in the repository, and one short
 npm run package
 ```
 
-The result is in `release/`, for the system you are on: `.dmg` and `.zip` on macOS, `.exe` on Windows, `.AppImage` and `.deb` on Linux. The workflow in `.github/workflows/crew.yml` is written to build all three on GitHub and to prepare a download page: see [Sharing](SHARING.md#1-make-a-download-page).
+The result is in `release/`, for the system you are on: `.dmg` and `.zip` on macOS, `.exe` on Windows, `.AppImage` and `.deb` on Linux. The workflow in `.github/workflows/crew.yml` builds all three on GitHub and prepares a download page: see [Sharing](SHARING.md#1-make-a-download-page).
 
 The laptop still needs git and the AI tools, but no Node.js. Invite links open the app only when it is installed, not when it is started with `npm run dev`.
 
@@ -299,7 +299,7 @@ These parts are written, and partly tested in pieces, but nobody has used them f
 
 - Two physical laptops. Teams were tested as several copies on one Mac, up to 15 laptops with 60 workers, with practice agents.
 - A physical phone. The page was used in a phone-sized browser window, on this computer and through a real internet address.
-- Windows and Linux by hand, and opening an installer on another computer. On GitHub's computers the tests and a run of the real app with practice agents pass on both. The packaged Mac app was started and used.
+- Windows and Linux by hand. On GitHub's computers the installers were installed and the app then ran with practice agents: Windows, Ubuntu, AppImage, and Macs with Apple and Intel chips. The questions a system asks at the first start were not seen there.
 - Gemini CLI. Codex and Antigravity ran real single tasks, not in a team.
 - A website of your own, the meeting server on Cloudflare, and the Docker image. The Cloudflare one passed its tests on a local copy of their system.
 

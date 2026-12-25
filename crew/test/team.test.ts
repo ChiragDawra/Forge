@@ -44,7 +44,7 @@ describe('the main laptop disappears', () => {
         await asha.hub!.run({ contracts: 'c', tasks: [task('long', ['long.js'], { assignee: 'Cleo' }), task('later', ['later.js'], { dependsOn: ['long'] })] });
         await waitFor(() => cleo.agent.state!.tasks[0]?.state === 'running');
         asha.cut(); // relay, hub and foreman die together
-        await waitFor(() => !!ben.hub && cleo.agent.connected && ben.agent.connected, 15_000, 'Ben to take over');
+        await waitFor(() => !!ben.hub && cleo.agent.connected && ben.agent.connected, 40_000, 'Ben to take over');
         expect(ben.hub!.epoch).toBe(2);
         expect(cleo.hub).toBeUndefined();
         expect(cleo.status).toMatchObject({ link: 'online', host: false });
@@ -88,7 +88,7 @@ describe('the main laptop disappears', () => {
     await (asha as any).place.relay.close();
     const relayLost = (asha as any).relayLost;
     (asha as any).moving = true; // it cannot react either
-    await waitFor(() => !!ben.hub && cleo.agent.connected, 15_000);
+    await waitFor(() => !!ben.hub && cleo.agent.connected, 40_000, 'Ben to take over');
     expect(await (asha as any).stillMine().catch(() => false)).toBeDefined();
     // Awake again.
     (asha as any).check = check;

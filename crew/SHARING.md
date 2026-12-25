@@ -4,7 +4,7 @@ How to give the app to other people, and what happens on their laptops. How to u
 
 ## The short version
 
-1. You make a download page once ([section 1](#1-make-a-download-page)).
+1. The download page is [here](https://github.com/ChiragDawra/Forge/releases/latest). How to make one for a new version is in [section 1](#1-make-a-download-page).
 2. Each friend installs the app, git and one AI tool ([section 2](#2-what-each-friend-does)).
 3. You create a team and send the invite link. They open it. Done.
 
@@ -12,7 +12,7 @@ Nobody needs an account for Forge Crew. There is no server of yours that has to 
 
 ## 1. Make a download page
 
-The workflow in `.github/workflows/crew.yml` builds the installers for all three systems on GitHub's computers and puts them into a draft release. Building them has worked on all three systems. The draft release has not been tried yet, so look at the first one closely.
+The workflow in `.github/workflows/crew.yml` builds the installers for all three systems on GitHub's computers and puts them into a draft release. Version 0.1.0 was made this way. Install the files of a draft once before you publish it: for 0.1.0 this found that the app did not start on new Ubuntu versions, although all tests had passed.
 
 1. Commit and push the project.
 2. Set a tag that starts with `crew-v`. The number should be the `version` in `crew/package.json`:
@@ -33,6 +33,8 @@ git tag crew-v0.1.0 && git push origin crew-v0.1.0
 | `Forge-Crew-linux-amd64.deb` | Ubuntu, Debian |
 | `Forge-Crew-linux-x86_64.AppImage` | Other Linux systems |
 | `SHA256SUMS.txt` | Checksums, to see that a download is complete |
+
+The file names have no version in them, so links such as `…/releases/latest/download/Forge-Crew-win-x64.exe` always give people the newest one.
 
 **For the next version:** raise `version` in `crew/package.json`, commit, and set a new tag. The app does not update itself, so tell people to download it again. Everybody in one team should use the same version.
 

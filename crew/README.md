@@ -14,7 +14,11 @@ The video shows the real app with its demo team. Music: Sascha Ende, [ende.app](
 - **You can watch it.** All laptops, workers, tasks and messages are on one table in the app, for teams of up to 15.
 - **You can steer it from your phone.** Scan a code, type your password, and do what you can do at your laptop.
 
-## Start
+## Download
+
+Installers for Mac, Windows and Linux are on the [release page](https://github.com/ChiragDawra/Forge/releases/latest). Which file, and what your system asks the first time: [Sharing](SHARING.md#2-what-each-friend-does).
+
+## Start from the source code
 
 Needs Node 20 or newer, and git.
 
@@ -58,8 +62,8 @@ Installers are not signed, so macOS and Windows ask once whether to open them.
 | Gemini CLI | not run yet |
 | Big teams | 15 laptops with 60 workers, and one laptop with 15, with practice agents on one Mac |
 | Go online, phone page | through a real Cloudflare tunnel, in a phone-sized browser window. Not yet on a real phone |
-| Packaged app | macOS on Apple silicon |
-| Windows, Linux, Mac | tests, a run of the real app with practice agents, and installers passed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51718135042). Nobody has used it by hand on Windows or Linux yet |
+| Installers of 0.1.0 | installed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51827896970), then a run with practice agents: Mac with Apple and Intel chip, Windows, Ubuntu 24.04 and 26.04, AppImage |
+| Windows, Linux, Mac | tests and a run of the real app with practice agents passed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51826080326). Nobody has used it by hand on Windows or Linux yet |
 | Own website | settings for Vercel are in `vercel.json`; its install and build steps were run in a clean copy, not on Vercel itself |
 | Relay on Cloudflare, Docker image | not deployed yet; page and relay were checked locally |
 | Two physical laptops | not tried yet |
