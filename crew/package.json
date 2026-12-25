@@ -85,7 +85,7 @@
         ]
       }
     ],
-    "artifactName": "Forge-Crew-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Forge-Crew-${os}-${arch}.${ext}",
     "publish": null,
     "copyright": "Copyright © 2026 Chirag Dawra",
     "extraResources": [

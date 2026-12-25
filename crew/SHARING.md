@@ -27,10 +27,11 @@ git tag crew-v0.1.0 && git push origin crew-v0.1.0
 
 | File | For |
 |---|---|
-| `Forge-Crew-…-mac-arm64.dmg` | Mac with an Apple chip (M1 and newer) |
-| `Forge-Crew-…-mac-x64.dmg` | Mac with an Intel chip |
-| `Forge-Crew-…-win-x64.exe` | Windows |
-| `Forge-Crew-…-linux-….AppImage`, `.deb` | Linux |
+| `Forge-Crew-mac-arm64.dmg` | Mac with an Apple chip (M1 and newer) |
+| `Forge-Crew-mac-x64.dmg` | Mac with an Intel chip |
+| `Forge-Crew-win-x64.exe` | Windows |
+| `Forge-Crew-linux-amd64.deb` | Ubuntu, Debian |
+| `Forge-Crew-linux-x86_64.AppImage` | Other Linux systems |
 | `SHA256SUMS.txt` | Checksums, to see that a download is complete |
 
 **For the next version:** raise `version` in `crew/package.json`, commit, and set a new tag. The app does not update itself, so tell people to download it again. Everybody in one team should use the same version.

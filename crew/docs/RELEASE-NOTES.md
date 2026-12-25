@@ -4,7 +4,7 @@ One Captain plans, and every teammate's laptop builds its part with the AI codin
 
 - Mac with an Apple chip: `mac-arm64.dmg`. Mac with an Intel chip: `mac-x64.dmg`
 - Windows: `.exe`
-- Linux: `.AppImage` or `.deb`
+- Ubuntu and Debian: `.deb`. Other Linux systems: `.AppImage`
 
 **First start.** The app is not signed with a paid certificate, so your system asks once.
 
@@ -16,4 +16,4 @@ One Captain plans, and every teammate's laptop builds its part with the AI codin
 
 Press **Practice run** first. It shows everything with pretend agents and uses no tokens.
 
-Everybody in one team should use the same version. The guides are in the `crew` folder of the repository: `GUIDE.md` and `SHARING.md`. MIT License.
+Everybody in one team should use the same version. How to use it: [guide](https://github.com/ChiragDawra/Forge/blob/main/crew/GUIDE.md). How to share it with a team: [sharing](https://github.com/ChiragDawra/Forge/blob/main/crew/SHARING.md). MIT License.
