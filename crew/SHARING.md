@@ -47,7 +47,7 @@ About ten minutes, best on the day before.
 1. **Install the app.** It is not signed with a paid certificate, so the system asks the first time:
    - **macOS:** open it once, then go to System Settings, Privacy & Security, and press **Open Anyway**.
    - **Windows:** in the blue window press **More info**, then **Run anyway**.
-   - **Linux:** make the AppImage executable, or install the `.deb`.
+   - **Linux:** install the `.deb` on Ubuntu and Debian. Elsewhere make the AppImage executable; if it says that FUSE is missing, start it with `--appimage-extract-and-run`.
 2. **Install git** and sign in, so that they can push to your project. With GitHub: `gh auth login`.
 3. **Install one AI tool** and sign in to it once: Claude Code, Codex, Antigravity, Gemini CLI or OpenCode. OpenCode has free models and needs no account. The table with the commands is in the [guide](GUIDE.md#1-what-each-laptop-needs).
 4. **Press Practice run.** It shows everything with pretend agents and uses no tokens. If it works, the laptop is ready.

@@ -289,7 +289,7 @@ The installers are not signed with a paid certificate, so the system asks before
 
 - **macOS:** try to open it once. Then go to System Settings, Privacy & Security, and press **Open Anyway**. The button is there for [about an hour](https://support.apple.com/guide/mac-help/mh40616/mac).
 - **Windows:** in the blue SmartScreen window, press **More info**, then **Run anyway**.
-- **Linux:** allow the AppImage to run as a program (`chmod +x`), or install the `.deb`.
+- **Linux:** install the `.deb` on Ubuntu and Debian (`sudo apt install ./Forge-Crew-linux-amd64.deb`). Elsewhere allow the AppImage to run as a program (`chmod +x`). If it says that FUSE is missing, start it with `--appimage-extract-and-run`.
 
 Do this only with a file you built yourself or got from somebody you trust.
 

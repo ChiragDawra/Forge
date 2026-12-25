@@ -139,6 +139,10 @@
         "MimeType": "x-scheme-handler/forgecrew;"
       }
     },
+    "deb": {
+      "afterInstall": "scripts/after-install.tpl",
+      "afterRemove": "scripts/after-remove.tpl"
+    },
     "afterPack": "./scripts/after-pack.cjs"
   }
 }

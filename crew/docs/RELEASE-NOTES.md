@@ -10,7 +10,7 @@ One Captain plans, and every teammate's laptop builds its part with the AI codin
 
 - macOS: open it, then System Settings, Privacy & Security, **Open Anyway**
 - Windows: **More info**, then **Run anyway**
-- Linux: `chmod +x` for the AppImage
+- Linux: the `.deb` needs nothing more. For the AppImage run `chmod +x`; if it says that FUSE is missing, start it with `--appimage-extract-and-run`
 
 **You also need** git, signed in to the place where your project is, and one AI tool: Claude Code, Codex, Antigravity, Gemini CLI or OpenCode, which has free models.
 
