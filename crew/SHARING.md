@@ -12,7 +12,7 @@ Nobody needs an account for Forge Crew. There is no server of yours that has to 
 
 ## 1. Make a download page
 
-The workflow in `.github/workflows/crew.yml` builds the installers for all three systems on GitHub's computers and puts them into a draft release. It has not run yet, so look at the first run closely.
+The workflow in `.github/workflows/crew.yml` builds the installers for all three systems on GitHub's computers and puts them into a draft release. Building them has worked on all three systems. The draft release has not been tried yet, so look at the first one closely.
 
 1. Commit and push the project.
 2. Set a tag that starts with `crew-v`. The number should be the `version` in `crew/package.json`:

@@ -126,7 +126,7 @@ Each has an id used by the test plan. P0 is needed for a hackathon, P1 makes it 
 | G4 | yes, twice | "Practice run" is the real app with practice agents, and part of the app run. "Watch the demo" is a scripted team, looked at by eye |
 | G5 | yes | looked at by eye; not tried with a screen reader |
 | G6 | yes | tests of the layout, looked at by eye |
-| P1 | macOS on Apple silicon | the packaged app passed the app run, and its dmg and zip were built. Windows, Linux and Intel Macs are configured but were never built or started |
+| P1 | macOS on Apple silicon | the packaged app passed the app run, and its dmg and zip were built. On GitHub's computers the app run passed from source on macOS, Windows and Linux, and all installers were built. Nobody has opened those installers yet |
 | P2 | yes | used on macOS as two "laptops" with OpenCode and Claude Code |
 | P3 | yes | MIT; `npm run notices -- --check` |
 

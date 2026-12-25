@@ -299,7 +299,7 @@ These parts are written, and partly tested in pieces, but nobody has used them f
 
 - Two physical laptops. Teams were tested as several copies on one Mac, up to 15 laptops with 60 workers, with practice agents.
 - A physical phone. The page was used in a phone-sized browser window, on this computer and through a real internet address.
-- Windows and Linux, and opening an installer on another computer. The packaged Mac app was started and used.
+- Windows and Linux by hand, and opening an installer on another computer. On GitHub's computers the tests and a run of the real app with practice agents pass on both. The packaged Mac app was started and used.
 - Gemini CLI. Codex and Antigravity ran real single tasks, not in a team.
 - A website of your own, the meeting server on Cloudflare, and the Docker image. The Cloudflare one passed its tests on a local copy of their system.
 

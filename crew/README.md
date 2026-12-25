@@ -59,7 +59,7 @@ Installers are not signed, so macOS and Windows ask once whether to open them.
 | Big teams | 15 laptops with 60 workers, and one laptop with 15, with practice agents on one Mac |
 | Go online, phone page | through a real Cloudflare tunnel, in a phone-sized browser window. Not yet on a real phone |
 | Packaged app | macOS on Apple silicon |
-| Windows, Linux | the workflow in `.github/workflows/crew.yml` is written, but has not run yet |
+| Windows, Linux, Mac | tests, a run of the real app with practice agents, and installers passed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51718135042). Nobody has used it by hand on Windows or Linux yet |
 | Own website | settings for Vercel are in `vercel.json`; its install and build steps were run in a clean copy, not on Vercel itself |
 | Relay on Cloudflare, Docker image | not deployed yet; page and relay were checked locally |
 | Two physical laptops | not tried yet |

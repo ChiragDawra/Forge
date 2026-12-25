@@ -51,7 +51,7 @@ Ordered by what could spoil a real hackathon.
 | | What | Why | Done when |
 |---|---|---|---|
 | 1 | Two physical laptops, then four | All teams so far were copies on one Mac. Firewalls and sleep behave differently on real ones | The rehearsal in the [sharing guide](../SHARING.md#6-rehearse-once) passes |
-| 2 | Let the workflow run once on GitHub | Windows and Linux are written but were never started | All three systems are green |
+| 2 | Real AI tools on Windows and Linux | Tests, the app with practice agents and the installers pass there on GitHub, but no real tool has run there | One small goal per system runs through |
 | 3 | A real phone, on mobile data | The page was tried in a phone-sized browser window | Goal, plan, start and allow work from outside |
 | 4 | A real goal with three different AI tools in one team | Each was tried, but never three together on something bigger | The result runs without repair by hand |
 

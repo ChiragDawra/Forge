@@ -11,10 +11,10 @@ Each stage ended with its tests passing before the next began.
 | 5 | Command line and desktop shell | T1, T2, P2 | done |
 | 6 | Interface and simulation, demo | G1 to G5 | done |
 | 7 | Free cloud relay, tunnel | T3 | tunnel used for real; relay tested on Cloudflare's local runtime, never deployed |
-| 8 | Packages for three systems | P1 | Mac app for Apple silicon built and tried; Windows, Linux and Intel Macs open |
+| 8 | Packages for three systems | P1 | all built on GitHub; only the one for Apple silicon was opened and used |
 | 9 | Identity keys, worker studio, effort, teams of 15 | O8, O9, G6 | done |
 | 10 | Phone page: signing in, steering, the code to scan | M1 to M4 | done; not on a real phone, no website deployed |
-| 11 | Licence, notices, release workflow, sharing guide | P3 | written; the workflow has not run |
+| 11 | Licence, notices, release workflow, sharing guide | P3 | done; the draft release, which a tag starts, was not tried |
 
 The ids are those of the [requirements](02-PRD.md).
 
@@ -78,14 +78,27 @@ No check uses an AI tool or tokens. `npm test` takes about a minute, `npm run sm
 | `npm run smoke`, packaged Mac app | passed: first screen after 2.6 s, practice run at 61 frames per second, other copy led 31.2 s after the main one was killed |
 | Two teams of real agents, two members each on one Mac | passed with OpenCode's free `big-pickle` (50,080 tokens in 2 runs) and with Claude Haiku (15,861 tokens in 1 run) |
 
+On GitHub's computers, the same day ([run](https://github.com/ChiragDawra/Forge/actions/runs/51718135042)):
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| `npm test` | 200 passed | 190 passed | 200 passed |
+| `npm run smoke`, app from source | passed | passed | passed |
+| Other copy leads after the main one was killed | 31.9 s | 33.4 s | 30.4 s |
+| Installers built | dmg and zip, Apple silicon and Intel | exe | AppImage, deb |
+
+The 10 tests missing on Windows start stand-ins for the AI tools, which are written for macOS and Linux. On Windows and Linux the animation was covered by another window, so its speed was not measured. The 10 relay tests passed as well.
+
+The first two runs failed and led to three fixes: numbers 10 to 12 in the [improvement plan](09-IMPROVEMENT-PLAN.md).
+
 ## Not tested
 
 - Two physical laptops on one Wi-Fi, and any firewall in between.
-- Windows and Linux. The workflow `.github/workflows/crew.yml` would test, build and start the app on all three systems, but it has never run.
+- Windows and Linux by hand, and real AI tools on them.
 - A physical phone, and the page as an icon on its home screen.
 - The Gemini CLI. Codex and Antigravity only outside a team.
 - A website of one's own, a deployed Cloudflare relay, and the Docker image. The build steps of the image were run by hand without Docker.
-- Opening an installer on another computer. The dmg and zip for Apple silicon were built; exe, AppImage, deb and Intel Mac were not.
+- Opening an installer on another computer. All were built, but only the app for Apple silicon was started.
 - How many real AI tools one laptop can run at the same time.
 - A screen reader.
 
