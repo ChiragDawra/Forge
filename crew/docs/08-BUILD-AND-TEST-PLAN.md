@@ -1,0 +1,98 @@
+# Build and test plan
+
+Each stage ended with its tests passing before the next began.
+
+| Stage | Builds | Proves | State |
+|---|---|---|---|
+| 1 | Drivers with live events, models, limits, process control | Recorded output from real CLIs is read correctly; a stuck process and its children are stopped | done; Codex also with the real program; Gemini against sample output only |
+| 2 | Plan rules, ledger, workers, mailbox and crew tools | O3, O5, S2 | done |
+| 3 | Hub and foreman: leases, progress saving, split, cancel, messages | O4, O6, S1 to S5, F1, F2, F6, C1 | done |
+| 4 | Reconnect, beacon, election, step down | T5, F3, F5 | done |
+| 5 | Command line and desktop shell | T1, T2, P2 | done |
+| 6 | Interface and simulation, demo | G1 to G5 | done |
+| 7 | Free cloud relay, tunnel | T3 | tunnel used for real; relay tested on Cloudflare's local runtime, never deployed |
+| 8 | Packages for three systems | P1 | Mac app for Apple silicon built and tried; Windows, Linux and Intel Macs open |
+| 9 | Identity keys, worker studio, effort, teams of 15 | O8, O9, G6 | done |
+| 10 | Phone page: signing in, steering, the code to scan | M1 to M4 | done; not on a real phone, no website deployed |
+| 11 | Licence, notices, release workflow, sharing guide | P3 | written; the workflow has not run |
+
+The ids are those of the [requirements](02-PRD.md).
+
+## Run the checks
+
+In `crew/`:
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run build && npm run smoke
+```
+
+In `crew/relay-worker/`:
+
+```bash
+npm install && npm test
+```
+
+No check uses an AI tool or tokens. `npm test` takes about a minute, `npm run smoke` a little over a minute.
+
+`npm run smoke -- --app <path to the program>` tries a packaged app instead, `--shots <folder>` keeps pictures, and `--online` also opens a real Cloudflare tunnel.
+
+## Kinds of tests
+
+| Kind | Where | What |
+|---|---|---|
+| Small parts | `core`, `glob-plan`, `mcp`, `drivers`, `workers` | Plan rules, paths, reset times, brief, tokens, event parsing, the command line given to each CLI, stopping processes, the team tools |
+| Team | `e2e`, `conflict`, `messages`, `failover` | Real relay, real git, several laptops as objects in one process, practice agent |
+| Who may do what | `identity`, `owner` | Signed introductions, a false owner, every order of the owner with and without the right |
+| Phone | `phone` | Same keys in browser and laptop, passwords, lock, sign out, every call, limits, a new address, a new main laptop |
+| Real sizes | `scale` | 15 laptops, and one laptop with 15 workers, with real git |
+| Terminal | `cli` | The `crew` command as a program of its own |
+| Losing the main laptop | `team`, and the beacon part of `core` | Kills the hub, or hub and relay, at chosen moments. The next laptop leads, work goes on, only one wins |
+| Relay | `relay`, `relay-contract`, `relay-worker` | One set of tests for both relays, the built-in one and the Cloudflare one |
+| App without a window | `session` | Create, join, approve, practice run, return, settings |
+| Simulation | `sim` | Places, bricks, robots, messages, reduced motion. Logic only, no pictures |
+| Real app | `scripts/drive-app.mjs` | A practice run; two copies as two laptops, joined by link; phone access; a hard kill of the main one; a clean close |
+| By eye | `npm run dev:window`, `npm run dev:web` | The demo in a browser; the phone page |
+
+## Last results
+
+25 December 2026, macOS on Apple silicon:
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | clean |
+| `npm test`, run in parts | 199 passed. 10 more are the Cloudflare relay tests, which run from `relay-worker/` |
+| `npm test` in `relay-worker/` | 10 passed |
+| `npm run smoke -- --online`, app from source | passed. The code in the picture of the window was read by a separate program and led to the page |
+| 15 laptops, 60 workers, 61 tasks | all merged at the first try, in 34 seconds |
+| Phone page by hand, 375 × 812 | sign in, wrong password, goal, plan, start, allow, add a task for one worker, make, copy, pause and remove a worker, sign out |
+| Back through a real internet address | team visible after 0.9 s, an order carried out after 2.7 s |
+| Codex 0.180.0 | single real tasks: files, commands, team tools, structured answers |
+| `npm run smoke`, packaged Mac app | passed: first screen after 2.6 s, practice run at 61 frames per second, other copy led 31.2 s after the main one was killed |
+| Two teams of real agents, two members each on one Mac | passed with OpenCode's free `big-pickle` (50,080 tokens in 2 runs) and with Claude Haiku (15,861 tokens in 1 run) |
+
+## Not tested
+
+- Two physical laptops on one Wi-Fi, and any firewall in between.
+- Windows and Linux. The workflow `.github/workflows/crew.yml` would test, build and start the app on all three systems, but it has never run.
+- A physical phone, and the page as an icon on its home screen.
+- The Gemini CLI. Codex and Antigravity only outside a team.
+- A website of one's own, a deployed Cloudflare relay, and the Docker image. The build steps of the image were run by hand without Docker.
+- Opening an installer on another computer. The dmg and zip for Apple silicon were built; exe, AppImage, deb and Intel Mac were not.
+- How many real AI tools one laptop can run at the same time.
+- A screen reader.
+
+## Must always hold
+
+1. At most one hub per epoch.
+2. A merged task is merged once.
+3. `main` never changes. The one exception is a repository without any branch, which gets a `main` with a README.
+4. No file outside a task's ownership reaches `crew/integration` from that task.
+5. Nothing readable passes through the relay.

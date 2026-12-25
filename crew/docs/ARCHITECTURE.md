@@ -1,129 +1,152 @@
-# Forge Crew architecture
+# Architecture
 
-## High-level design
+A map of the code for people who change it. How the system behaves, and why, is in the [system design](04-SYSTEM-DESIGN.md) and [agents](05-AGENT-DESIGN.md).
+
+## Layers
 
 ```mermaid
 flowchart TB
-  subgraph Owner["Owner laptop (Forge Crew app)"]
-    HUB["Hub = main orchestrator desk<br/>roster, plan, scheduler, merger"]
-    MO0["Mini orchestrator<br/>(owner's own laptop)"]
-    P0["Owner's CLIs<br/>Claude Code / Antigravity / Codex / OpenCode"]
-    HUB --- MO0
-    MO0 --> P0
+  subgraph shells["Three ways to use it"]
+    UI["Window<br/>desktop/renderer"]
+    CLI["crew command<br/>cli.ts"]
+    WEB["Phone page<br/>the same window, web/remote.ts"]
   end
+  MAIN["Electron main process<br/>desktop/main.ts, preload.ts"]
+  SES["App without a window<br/>desktop/session.ts"]
+  TEAM["Team<br/>core/team.ts"]
+  HUB["Hub, only on the main laptop<br/>core/hub.ts"]
+  AG["Foreman, on every laptop<br/>core/agent.ts"]
+  DRV["Drivers<br/>core/drivers"]
+  MCP["Team tools<br/>core/mcp.ts"]
+  RELAY["Relay<br/>core/relay.ts or relay-worker"]
+  GIT[("Git remote")]
+  CLIS["claude, codex, agy, gemini, opencode, custom"]
 
-  RELAY[("Relay<br/>WebSocket router<br/>rooms by team code<br/>sees only ciphertext")]
-
-  subgraph M1["Member laptop A"]
-    MO1["Mini orchestrator<br/>approvals, provider pick,<br/>worktrees, scope guard"]
-    P1["A's CLIs (A's own logins)"]
-    MEM1["crew-memory MCP<br/>+ A's connectors"]
-    MO1 --> P1
-    P1 --> MEM1
-  end
-
-  subgraph M2["Member laptop B"]
-    MO2["Mini orchestrator"]
-    P2["B's CLIs (B's own logins)"]
-    MEM2["crew-memory MCP<br/>+ B's connectors"]
-    MO2 --> P2
-    P2 --> MEM2
-  end
-
-  GIT[("Git remote (GitHub)<br/>crew/integration + crew/&lt;task&gt; branches<br/>CREW_CONTRACTS.md, .crew/notes")]
-
-  HUB <-->|encrypted| RELAY
-  MO1 <-->|encrypted| RELAY
-  MO2 <-->|encrypted| RELAY
-  MO0 <-->|encrypted| RELAY
-  MO1 <-->|push task branch| GIT
-  MO2 <-->|push task branch| GIT
-  HUB <-->|merge into crew/integration| GIT
+  UI <-->|"calls and events of api.ts"| MAIN --> SES --> TEAM
+  CLI --> TEAM
+  TEAM --> HUB
+  TEAM --> AG
+  AG --> DRV --> CLIS
+  CLIS <-->|stdio| MCP
+  MCP <-->|"mailbox folder"| AG
+  HUB <-->|encrypted| RELAY <-->|encrypted| AG
+  WEB <-->|encrypted| RELAY
+  HUB --> GIT
+  AG --> GIT
+  TEAM -->|beacon| GIT
 ```
 
-What travels where:
+Nothing under `core/` knows about Electron or React. `session.ts` does not either, so the whole app except its window is tested with plain Node.
 
-- Relay: plan requests, task offers, approvals, short summaries (at most 800 characters per task), board updates. All of it is AES-256-GCM encrypted with a key made from the passcode, so the relay cannot read it.
-- Git: the actual code, the contracts and every task's handoff note. This is the single shared store, so every laptop's view is in sync after a fetch.
-- Each CLI's login: never leaves its laptop. The app never reads, stores or sends a password, token or API key.
+## Files
 
-## Workflow
+### `src/core`: the engine
 
-```mermaid
-sequenceDiagram
-  autonumber
-  actor Owner
-  participant Hub as Hub (owner laptop)
-  participant Relay
-  participant MiniA as Mini orchestrator A
-  participant MiniB as Mini orchestrator B
-  participant Git as Git remote
-
-  Owner->>Hub: Create team (repo URL)
-  Hub->>Git: create crew/integration from main
-  Hub->>Relay: create room (team code, verifier)
-  Owner-->>MiniA: share invite link (or code + passcode)
-  MiniA->>Relay: join (passcode proof)
-  MiniB->>Relay: join
-  MiniA->>Hub: hello: my CLIs + connector names
-  MiniB->>Hub: hello
-  Owner->>Hub: pick orchestrator (any member's CLI) and type the goal
-  Hub->>MiniA: plan request (goal + file list + roster, JSON schema)
-  MiniA->>MiniA: person allows, one CLI call in plan mode
-  MiniA->>Hub: plan (contracts + tasks with owned files and dependencies)
-  Hub->>Hub: validate: one owner per file, no loops, no paths outside repo
-  Owner->>Hub: start
-  Hub->>Git: commit CREW_CONTRACTS.md and .crew/plan.json
-  loop until every task is merged or failed (plain code, no model calls)
-    Hub->>MiniB: offer task whose dependencies are merged
-    MiniB->>MiniB: person allows, pick a free local CLI, new worktree
-    MiniB->>MiniB: CLI does the task, scope guard reverts edits outside owned files
-    MiniB->>Git: push crew/<task>
-    MiniB->>Hub: result: ok + short summary
-    Hub->>Git: merge crew/<task> into crew/integration
-    alt merge conflict
-      Hub->>MiniB: fix task (same laptop resolves its own branch)
-    end
-  end
-  Owner->>Git: review crew/integration and merge it into main
-```
-
-## Why it stays in sync
-
-1. Contracts first: names, routes, types and commands are decided once and committed before any code.
-2. One owner per file: the plan is rejected if two tasks could touch the same path. Edits outside a task's files are thrown away.
-3. Dependencies wait: a task starts only after the tasks it needs are merged, from the latest integration branch.
-4. Ordered merges: the hub merges one branch at a time; a conflict goes back to the laptop that made it.
-5. Shared memory through git: handoff notes in `.crew/notes/` reach every laptop on fetch, and each laptop serves them to its own CLIs through the `crew-memory` MCP server (search first, full note on request).
-
-## Token budget of the main orchestrator
-
-| Step | Model calls |
+| File | What is in it |
 |---|---|
-| Plan | 1 (a second only if the plan breaks a rule) |
-| Scheduling, merging, status, retries | 0 (plain code) |
-| Conflict repair | 0 for the orchestrator; the owning laptop's CLI fixes it |
-| Reading results | 0 extra; it gets at most 800 characters per task |
+| `team.ts` | `Team.host`, `join`, `open`. Owns the relay, the hub and the foreman of this laptop; election, handover, saved teams |
+| `hub.ts` | Team state, planning, scheduling, merging, messages, commands of people |
+| `agent.ts` | The foreman: approvals, worktrees, workers, saved progress, ownership check, splitting |
+| `plan.ts` | JSON schemas, all prompts, and the rules a plan must pass |
+| `ledger.ts` | The ledger, and the brief made from it |
+| `protocol.ts` | All types on the wire, team codes, invites, encryption |
+| `link.ts` | The two ends of a relay connection, with reconnecting |
+| `relay.ts` | The built-in relay |
+| `beacon.ts` | Who leads, stored in git, with a compare-and-swap push |
+| `tunnel.ts`, `net.ts` | The Cloudflare quick tunnel; addresses, free ports, "does a relay answer" |
+| `git.ts` | Every git command |
+| `glob.ts` | Path patterns and whether two of them overlap |
+| `mailbox.ts` | One folder per run, one file per message, between a worker's tools and the foreman |
+| `mcp.ts` | The `crew_…` tools, as a small MCP server |
+| `skills.ts`, `connectors.ts` | Skills; profile, connectors, and their format for each CLI |
+| `limits.ts`, `usage.ts` | Reads "limit reached, resets at"; tokens per day and caps |
+| `activity.ts`, `names.ts`, `providers.ts` | What a tool call means; worker names; provider ids, effort levels, most workers |
+| `worker-types.ts` | The kinds of workers the app offers |
+| `identity.ts` | The key of each laptop, signatures, the key made from a phone password |
+| `phone.ts`, `phones.ts` | What page and laptops agree on; the hub's side of the phones |
 
-The planner sees the goal, the file list (paths only, capped at 400) and the roster. It never reads file contents or full worker logs.
+### `src/core/drivers`: one file per AI tool
 
-## Failover: a laptop drops off or a CLI hits its limit
+Each exports a `Driver`: `detect()`, `models()` and `run(input)`. `run` starts the CLI, turns its output into activity events, and returns text, JSON if asked for, tokens, and the limit if one was hit. `spawn.ts` starts and stops process trees. `mock.ts` is the practice agent.
 
-```mermaid
-flowchart TD
-  R[Task running on a laptop] --> Q{What happened?}
-  Q -->|Laptop offline: no heartbeat for about 60 s, or socket closed| O[Hub moves its offered and running tasks back to ready, clears the assignee, marks resume]
-  Q -->|CLI reports a usage or rate limit| L[Mini orchestrator commits partial work to crew/&lt;task&gt; and pushes it]
-  L --> M{Another free CLI on the same laptop?}
-  M -->|Yes| S[Same laptop continues with that CLI, from the saved branch]
-  M -->|No| H[Hub rests that CLI for 30 minutes, task back to ready with resume]
-  O --> P[Scheduler offers it to the least-loaded laptop with a usable CLI]
-  H --> P
-  P --> N[New laptop checks out crew/&lt;task&gt;, merges integration, carries on]
-  N --> D[Normal path: scope guard, push, ordered merge]
-```
+### `src/desktop`: the app
 
-- Nothing is lost when a laptop disappears, because every task's work lives on its own branch on the git remote. A laptop that drops mid-task without pushing loses only the edits since the last push; the next laptop starts from the last saved state or from the integration branch.
-- Limits are detected from the CLI's own error text (usage limit, rate limit, quota, 429, "resets at", "try again later"). A CLI that is resting is not offered new work until its cooldown ends.
-- Forge Crew never switches to another account of the same person to get around a limit; it moves work to a different CLI or a different person.
-- Capacity is one task per usable CLI per laptop, so when one laptop leaves, the waiting tasks spread across the others in order of load.
+| File | What is in it |
+|---|---|
+| `api.ts` | The complete list of calls and events between window and app |
+| `session.ts` | Profile, found tools, the open team, questions to the person |
+| `main.ts` | Window, invite links, notifications, sleep, closing in good order |
+| `preload.ts` | Passes on exactly the calls in `api.ts` |
+| `tools.ts` | Starts `mcp.ts` as a program of its own, for the AI tools |
+| `renderer/App.tsx`, `store.ts`, `ui.tsx` | Which screen, the window's state, shared pieces |
+| `renderer/styles.css`, `index.html` | All colors and sizes; the page. `electron.vite.config.ts` adds the page's security policy when building |
+| `renderer/screens/` | Start, Setup, Table, Side, Board, PlanReview, Toolbox, Workers, Phone |
+| `renderer/sim/` | `world.ts` decides, `render.ts` draws, `SimCanvas.tsx` connects both to React |
+| `renderer/bridge.ts`, `demo.ts` | The real app, the team seen from a phone, or the scripted team |
+
+### `src/web`: the phone page
+
+It shows the window of the app. `window.crew` is then not Electron but `Remote`, which has the same calls and answers them over the relay.
+
+| File | What is in it |
+|---|---|
+| `main.tsx`, `Login.tsx` | The start of the page; signing in |
+| `connect.ts` | Reading the link, coming back, staying signed in |
+| `remote.ts` | `Remote`: the calls of `api.ts` over the relay, reconnecting, following the team to a new address |
+| `crypto.ts` | The same encryption and keys as `protocol.ts` and `identity.ts`, for a browser |
+| `public/` | Icons and the manifest for the home screen |
+
+`vite.web.config.ts` builds it into `out/web`. The relay in the app, `crew relay` and the Cloudflare relay serve that folder.
+
+### The rest
+
+| Path | What is in it |
+|---|---|
+| `src/cli.ts` | The `crew` command |
+| `relay-worker/` | The same relay for Cloudflare Workers, with its own packages |
+| `test/` | See the [build and test plan](08-BUILD-AND-TEST-PLAN.md) |
+| `scripts/drive-app.mjs` | Operates the real app, for `npm run smoke` |
+| `scripts/after-pack.cjs`, `make-icon.cjs` | Local signature of the Mac app; the icon |
+| `scripts/notices.mjs` | Writes `THIRD-PARTY-NOTICES.txt`, and checks that no package is missing |
+| `.github/workflows/crew.yml`, in the repository's root | Tests and installers on three systems, and a draft release for tags `crew-v…` |
+| `Dockerfile` | The built-in relay with the phone page in a container |
+
+## What travels where
+
+| Way | Content |
+|---|---|
+| Relay, encrypted | Offers, approvals, activity, short results, messages, and the team state to every laptop |
+| Git | Code, `CREW_CONTRACTS.md`, `.crew/plan.json`, `.crew/brief.md`, `.crew/notes/`, `.crew/skills/`, task branches, the beacon |
+| Never leaves a laptop | Sign-ins, connector secrets, own skills that were not shared |
+
+## One task through the code
+
+1. `hub.ts` `schedule()` finds a ready task and the best free worker, and sends an `offer`.
+2. `agent.ts` `onOffer()` asks the person through `session.ts` or `cli.ts`, then accepts.
+3. `execute()` makes a worktree and a mailbox, builds the prompt with `plan.ts` `workerPrompt()`, and calls the driver.
+4. The driver starts the CLI. Each line of output becomes an activity: the hub passes it to every laptop, and `sim/world.ts` moves the robot.
+5. The CLI starts `mcp.ts` for the team tools. What it writes into the mailbox goes to the hub, answers come back the same way.
+6. Afterwards the foreman undoes edits outside the task, commits, pushes the task branch and sends a `result`.
+7. The hub merges the branch into `crew/integration`, adds the result to the ledger, renders a new brief, and schedules again.
+
+## Rules for changes
+
+- Only the hub changes team state. Everybody else sends it a message.
+- Hub and foreman talk only through the types in `protocol.ts`, also on the same laptop.
+- A result counts only if its lease is the task's current one.
+- Git commands go through `git.ts`, processes of AI tools through `drivers/spawn.ts`, and never through a shell.
+- A change of the relay protocol has to pass `test/relay-contract.ts` on both relays.
+- A new AI tool needs a driver, an id in `providers.ts`, its connector format in `connectors.ts`, a color in `sim/render.ts`, and recorded output in `test/fixtures/`.
+- No new runtime package without a strong reason. There are two.
+- A new package that ends up in the app or the page: add it in `scripts/notices.mjs` and run `npm run notices`.
+- `core/phone.ts`, `providers.ts` and `worker-types.ts` run in the browser too, so nothing from Node goes in there.
+- A new call in `api.ts` needs an answer for the phone: allowed in `PHONE_METHODS`, handled in `web/remote.ts`, or refused with a reason.
+
+## Environment variables
+
+| Name | Use |
+|---|---|
+| `FORGE_CREW_HOME` | Another folder instead of `~/.forge-crew`, for example for a second copy |
+| `PORT` | Port of `crew relay` |
+| `CREW_ALLOW_MOCK=1` | Offers the practice agent next to real tools in the app |
+| `CREW_LISTEN`, `CREW_HEARTBEAT_MS`, `CREW_ASK_WAIT_MS`, `CREW_MOCK_…`, `CREW_WORKER_URL` | For tests |

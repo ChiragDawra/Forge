@@ -1,0 +1,112 @@
+# Forge Crew: tests, a run of the real app, and installers, on every system it supports.
+# A tag like crew-v0.1.0 also prepares a release with the installers. It stays a draft until you publish it.
+name: Forge Crew
+
+on:
+  push:
+    branches: ['**']
+    tags: ['crew-v*']
+    paths: ['crew/**', '.github/workflows/crew.yml']
+  pull_request:
+    paths: ['crew/**', '.github/workflows/crew.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crew-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: crew
+
+jobs:
+  check:
+    name: Test and package on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    env:
+      # Installers are not signed. See crew/GUIDE.md for what people see the first time.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crew/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run notices -- --check
+      - run: npm test
+      - run: npm run build
+      - name: Use the real app with pretend agents
+        if: runner.os != 'Linux'
+        run: npm run smoke -- --shots shots
+      - name: Use the real app with pretend agents
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run smoke -- --shots shots
+      - name: Installers
+        run: npx electron-builder --publish never ${{ runner.os == 'macOS' && '--arm64 --x64' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forge-crew-${{ matrix.os }}
+          path: |
+            crew/release/*.dmg
+            crew/release/*.zip
+            crew/release/*.exe
+            crew/release/*.AppImage
+            crew/release/*.deb
+            crew/shots
+          if-no-files-found: ignore
+
+  relay:
+    name: Relay on Cloudflare Workers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            crew/package-lock.json
+            crew/relay-worker/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: crew/relay-worker
+      - run: npm run typecheck && npm test
+        working-directory: crew/relay-worker
+
+  release:
+    name: Prepare the release
+    if: startsWith(github.ref, 'refs/tags/crew-v')
+    needs: [check, relay]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: forge-crew-*
+          path: crew/all
+          merge-multiple: true
+      - name: Draft with the installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s globstar nullglob
+          files=(all/**/*.dmg all/**/*.zip all/**/*.exe all/**/*.AppImage all/**/*.deb)
+          sha256sum "${files[@]}" | sed 's#  .*/#  #' > SHA256SUMS.txt
+          gh release create "$TAG" --verify-tag --draft --title "Forge Crew ${TAG#crew-v}" --notes-file docs/RELEASE-NOTES.md "${files[@]}" SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.txt

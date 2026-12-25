@@ -11,5 +11,5 @@
     "lib": ["ES2022", "DOM"],
     "types": ["node"]
   },
-  "include": ["src/desktop/**/*.ts", "src/desktop/**/*.tsx", "electron.vite.config.ts"]
+  "include": ["src/desktop/**/*.ts", "src/desktop/**/*.tsx", "src/web/**/*.ts", "src/web/**/*.tsx","electron.vite.config.ts", "vite.web.config.ts"]
 }

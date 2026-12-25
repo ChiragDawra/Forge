@@ -24,3 +24,8 @@ AGENTS.md
 GEMINI.md
 CLAUDE.md
 .session.txt
+
+# Forge Crew installers and local Worker runs
+release
+.wrangler
+crew/shots

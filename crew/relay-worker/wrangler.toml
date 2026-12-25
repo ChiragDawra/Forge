@@ -1,0 +1,22 @@
+# Forge Crew relay and phone page on Cloudflare's free plan. Deploy with: npm install && npm run deploy
+name = "forge-crew-relay"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+send_metrics = false
+
+# The phone page, made by "npm run build:web" one folder up. The Worker answers first, because
+# laptops connect at the same address.
+[assets]
+directory = "../out/web"
+binding = "ASSETS"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "TEAMS"
+class_name = "TeamRoom"
+
+# SQLite-backed objects are the kind the free plan includes.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TeamRoom"]

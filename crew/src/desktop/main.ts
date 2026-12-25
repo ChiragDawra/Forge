@@ -1,134 +1,147 @@
-// Electron main process: the same core as the CLI, with a window.
-// The person approves every task and planning job in the window ("Ask me" queue).
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
-import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+// Electron main process: a window around session.ts, invite links, notifications, sleep.
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, powerMonitor, powerSaveBlocker, shell } from 'electron';
+import { delimiter, dirname, join } from 'node:path';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Agent, type ApprovalRequest } from '../core/agent.js';
-import { loadProfile, saveProfile, validateConnector, type Connector, type Profile } from '../core/connectors.js';
-import { detectProviders } from '../core/drivers/index.js';
-import { Hub } from '../core/hub.js';
-import type { Plan } from '../core/plan.js';
-import { makeInvite, newPasscode, newTeamCode, parseInvite, type ProviderId } from '../core/protocol.js';
-import { startRelay, type RelayHandle } from '../core/relay.js';
+import { PROVIDER_NAMES } from '../core/providers.js';
+import { METHODS, type AppEvent, type CrewApi } from './api.js';
+import { Session } from './session.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const home = process.env.FORGE_CREW_HOME ?? join(homedir(), '.forge-crew');
 let win: BrowserWindow | null = null;
-let hub: Hub | null = null;
-let agent: Agent | null = null;
-let relay: RelayHandle | null = null;
-let profile: Profile;
-const pending = new Map<string, (ok: boolean) => void>();
-let nextId = 1;
+let link: string | undefined;
+let leaving = false;
 
-const send = (channel: string, data: unknown) => win?.webContents.send(channel, data);
-const log = (line: string) => send('log', `${new Date().toLocaleTimeString()}  ${line}`);
+const findLink = (args: string[]) => args.find((a) => a.startsWith('forgecrew://'));
 
-function approve(req: ApprovalRequest): Promise<boolean> {
-  const id = String(nextId++);
-  send('approval', { id, req });
-  return new Promise((resolve) => pending.set(id, resolve));
-}
-
-function pushState() {
-  send('state', {
-    hosting: !!hub,
-    joined: !!agent,
-    roster: hub?.roster() ?? [],
-    orchestrator: hub?.orchestrator,
-    tasks: hub?.tasks ?? agent?.board ?? [],
+/** Apps started from the Dock or a menu get a bare PATH, so ask the login shell for the real one. */
+async function readPath(): Promise<void> {
+  if (process.platform === 'win32') return;
+  const usual = ['/opt/homebrew/bin', '/usr/local/bin', join(app.getPath('home'), '.local/bin'), join(app.getPath('home'), '.opencode/bin'), join(app.getPath('home'), '.bun/bin')];
+  const fromShell = await new Promise<string>((resolve) => {
+    execFile(process.env.SHELL || '/bin/sh', ['-ilc', 'printf "__PATH__%s__PATH__" "$PATH"'], { timeout: 5000, env: { ...process.env, DISABLE_AUTO_UPDATE: 'true' } }, (_e, out) => resolve(String(out ?? '').match(/__PATH__(.*?)__PATH__/s)?.[1] ?? ''));
   });
+  process.env.PATH = [...new Set([...fromShell.split(delimiter), ...(process.env.PATH ?? '').split(delimiter), ...usual])].filter(Boolean).join(delimiter);
 }
 
-async function joinAs(relayUrl: string, team: string, pass: string) {
-  const providers = await detectProviders(process.env.CREW_ALLOW_MOCK === '1', profile.models);
-  agent = new Agent({ relay: relayUrl, team, passcode: pass, workdir: join(home, 'teams', team, 'me'), profile, providers, approve, log });
-  agent.on('board', pushState);
-  await agent.start();
-  pushState();
-  return providers;
+function send(e: AppEvent): void {
+  if (win && !win.isDestroyed()) win.webContents.send('crew:event', e);
 }
 
-function createWindow() {
+function openInvite(url?: string): void {
+  if (!url) return;
+  link = url;
+  send({ type: 'invite', link: url });
+  win?.show();
+  win?.focus();
+}
+
+function createWindow(): void {
   win = new BrowserWindow({
-    width: 1180,
-    height: 820,
+    width: 1360,
+    height: 860,
+    minWidth: 960,
+    minHeight: 640,
     title: 'Forge Crew',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#12342E' : '#1F6B5A',
+    show: false,
     webPreferences: { preload: join(here, '../preload/index.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  win.once('ready-to-show', () => win?.show());
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url);
     return { action: 'deny' };
   });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url !== win?.webContents.getURL()) e.preventDefault();
+  });
+  win.webContents.session.setPermissionRequestHandler((_w, permission, done) => done(permission === 'clipboard-sanitized-write'));
+  win.on('closed', () => (win = null));
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
   else void win.loadFile(join(here, '../renderer/index.html'));
 }
 
-app.whenReady().then(async () => {
-  profile = await loadProfile();
+if (process.env.FORGE_CREW_HOME) app.setPath('userData', join(process.env.FORGE_CREW_HOME, 'window')); // a second copy for tests
+const first = app.requestSingleInstanceLock();
+if (!first) app.quit();
 
-  ipcMain.handle('detect', async () => ({ providers: await detectProviders(process.env.CREW_ALLOW_MOCK === '1', profile.models), profile }));
-  ipcMain.handle('profile:save', async (_e, p: Profile) => {
-    for (const c of p.connectors) {
-      const err = validateConnector(c);
-      if (err) throw new Error(`${c.name}: ${err}`);
-    }
-    profile = p;
-    await saveProfile(p);
-    return p;
-  });
-  ipcMain.handle('connector:add', async (_e, c: Connector) => {
-    const err = validateConnector(c);
-    if (err) throw new Error(err);
-    profile.connectors = [...profile.connectors.filter((x) => x.name !== c.name), c];
-    await saveProfile(profile);
-    return profile;
-  });
-
-  ipcMain.handle('host', async (_e, o: { remote: string; relay?: string; publicRelay?: string; teamName?: string }) => {
-    let relayUrl = o.relay?.trim();
-    if (!relayUrl) {
-      relay ??= await startRelay({ port: 7420, log });
-      relayUrl = `ws://localhost:${relay.port}`;
-    }
-    const team = newTeamCode();
-    const pass = newPasscode();
-    hub = new Hub({ relay: relayUrl, team, passcode: pass, remote: o.remote, workdir: join(home, 'teams', team), teamName: o.teamName, log });
-    hub.on('update', pushState);
-    hub.on('finished', () => log('All tasks are merged or failed. Review crew/integration and merge it yourself.'));
-    await hub.start();
-    await joinAs(relayUrl, team, pass); // the owner's laptop is a member too
-    return { team, pass, invite: makeInvite(o.publicRelay?.trim() || relayUrl, team, pass) };
-  });
-
-  ipcMain.handle('join', async (_e, o: { invite?: string; relay?: string; team?: string; pass?: string }) => {
-    const p = o.invite ? parseInvite(o.invite) : { relay: o.relay!, team: o.team!, pass: o.pass };
-    const pass = o.pass || p.pass;
-    if (!pass) throw new Error('Enter the team passcode.');
-    return joinAs(p.relay, p.team, pass);
-  });
-
-  ipcMain.handle('orchestrator', (_e, o: { member: string; provider: ProviderId }) => {
-    hub?.setOrchestrator(o.member, o.provider);
-    pushState();
-  });
-  ipcMain.handle('plan', async (_e, goal: string) => hub!.plan(goal));
-  ipcMain.handle('run', async (_e, plan: Plan) => {
-    await hub!.run(plan);
-    pushState();
-  });
-  ipcMain.handle('approval:answer', (_e, o: { id: string; ok: boolean }) => {
-    pending.get(o.id)?.(o.ok);
-    pending.delete(o.id);
-  });
-
-  createWindow();
+app.on('second-instance', (_e, args) => {
+  win?.show();
+  if (win?.isMinimized()) win.restore();
+  win?.focus();
+  openInvite(findLink(args));
+});
+app.on('open-url', (e, url) => {
+  e.preventDefault();
+  if (url.startsWith('forgecrew://')) openInvite(url);
 });
 
-app.on('window-all-closed', () => {
-  hub?.close();
-  agent?.close();
-  void relay?.close();
-  app.quit();
-});
+if (first)
+  app.setAboutPanelOptions({ applicationName: 'Forge Crew', copyright: 'Copyright © 2026 Chirag Dawra', credits: 'Free software under the MIT License. The licences of everything in it are in the folder "licences" of the app.' });
+  void app.whenReady().then(async () => {
+    if (app.isPackaged) app.setAsDefaultProtocolClient('forgecrew');
+    link ??= findLink(process.argv);
+
+    // The team tools run as a small Node program next to the app, started by each AI tool.
+    const tools = join(here, '../preload/tools.cjs').replace('app.asar', 'app.asar.unpacked');
+    const session = new Session({
+      version: app.getVersion(),
+      page: join(here, '../web').replace('app.asar', 'app.asar.unpacked'),
+      ready: readPath(),
+      mock: process.env.CREW_ALLOW_MOCK === '1',
+      mcp: { command: process.execPath, args: [tools], env: { ELECTRON_RUN_AS_NODE: '1' } },
+      // Tests keep to this computer, where no firewall asks.
+      team: process.env.CREW_LISTEN ? { listen: process.env.CREW_LISTEN, address: () => process.env.CREW_LISTEN! } : undefined,
+      openPath: (p) => void shell.openPath(p),
+      openLink: (u) => void shell.openExternal(u),
+      pickFolder: async () => {
+        const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory'], message: 'Choose a folder that has a git repository' });
+        return r.canceled ? null : r.filePaths[0];
+      },
+    });
+
+    let awake: number | undefined;
+    session.on('event', (e: AppEvent) => {
+      send(e);
+      if (e.type !== 'team') return;
+      if (session.busy && awake === undefined) awake = powerSaveBlocker.start('prevent-app-suspension');
+      else if (!session.busy && awake !== undefined) {
+        powerSaveBlocker.stop(awake);
+        awake = undefined;
+      }
+    });
+    session.on('ask', (r) => {
+      if (win?.isFocused() || !Notification.isSupported()) return;
+      const body = r.kind === 'task' ? `Allow "${r.task.title}" with ${PROVIDER_NAMES[r.worker.provider as keyof typeof PROVIDER_NAMES]}?` : `Allow a Captain call with ${PROVIDER_NAMES[r.job.provider as keyof typeof PROVIDER_NAMES]}?`;
+      const n = new Notification({ title: 'Your team asks', body });
+      n.on('click', () => (win?.show(), win?.focus()));
+      n.show();
+    });
+    powerMonitor.on('resume', () => void session.wake());
+
+    ipcMain.handle('crew:call', async (e, method: keyof CrewApi, args: unknown[]) => {
+      if (e.sender !== win?.webContents || !METHODS.includes(method)) return { ok: false, error: 'Not allowed.' };
+      try {
+        const value = await (session[method] as (...a: unknown[]) => Promise<unknown>)(...args);
+        // The window asks for this first, so an invite that started the app is not lost.
+        if (method === 'current' && link) setTimeout(() => link && (send({ type: 'invite', link }), (link = undefined)), 50);
+        return { ok: true, value };
+      } catch (err) {
+        return { ok: false, error: String((err as Error).message ?? err).slice(0, 600) };
+      }
+    });
+
+    createWindow();
+    app.on('activate', () => !win && createWindow());
+
+    // Save work and pass the main role on before the app goes away.
+    app.on('before-quit', (e) => {
+      if (leaving) return;
+      e.preventDefault();
+      leaving = true;
+      win?.hide();
+      void Promise.race([session.quit(), new Promise((r) => setTimeout(r, 25_000))]).then(() => app.exit(0));
+    });
+  });
+
+app.on('window-all-closed', () => app.quit());

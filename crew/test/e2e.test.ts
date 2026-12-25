@@ -1,80 +1,156 @@
-// Full run: a relay, an owner hub, two member laptops with the mock CLI,
-// a bare git remote. Checks planning, ownership, dependency order and merging.
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+// Full runs: a relay, a hub, several laptops with the practice agent, and a bare git remote.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
-import { Agent } from '../src/core/agent.js';
-import { Hub } from '../src/core/hub.js';
-import { newPasscode, newTeamCode } from '../src/core/protocol.js';
-import { startRelay } from '../src/core/relay.js';
-import { makeRemote, sh, waitFor } from './helpers.js';
+import { describe, expect, it } from 'vitest';
+import type { ProviderInfo } from '../src/core/protocol.js';
+import { checkout, finished, setup, sh, task, waitFor, withMock } from './helpers.js';
 
-const cleanups: (() => unknown)[] = [];
-afterAll(async () => {
-  for (const c of cleanups.reverse()) await c();
-});
-
-describe('end to end with mock providers', () => {
-  it('plans once, runs tasks on two laptops in dependency order, reverts stray edits and merges', async () => {
-    const { root, remote } = makeRemote();
-    const relay = await startRelay({ port: 0, host: '127.0.0.1' });
-    cleanups.push(() => relay.close());
-    const url = `ws://127.0.0.1:${relay.port}`;
-    const team = newTeamCode();
-    const pass = newPasscode();
-    const logs: string[] = [];
-
-    const hub = new Hub({ relay: url, team, passcode: pass, remote, workdir: join(root, 'owner'), log: (l) => logs.push(l) });
-    await hub.start();
-    cleanups.push(() => hub.close());
-
+describe('end to end with the practice agent', () => {
+  it('plans once, runs in dependency order, throws away stray edits, merges, and shares one brief', async () => {
+    const s = await setup();
     const order: string[] = [];
-    const mk = (name: string) =>
-      new Agent({
-        relay: url,
-        team,
-        passcode: pass,
-        workdir: mkdtempSync(join(tmpdir(), `crew-${name}-`)),
-        profile: { name, connectors: [] },
-        providers: [{ id: 'mock', version: 'mock' }],
-        approve: async (r) => {
-          if (r.kind === 'task') order.push(r.task.id);
-          return true;
-        },
-        log: (l) => logs.push(`${name}: ${l}`),
-      });
-    const asha = mk('Asha');
-    const ben = mk('Ben');
-    await asha.start();
-    await ben.start();
-    cleanups.push(() => asha.close(), () => ben.close());
-    await waitFor(() => hub.members.size === 2);
+    const approve = async (r: any) => (r.kind === 'task' && order.push(r.task.id), true);
+    const asha = await s.laptop('Asha', { autoApprove: false }, { approve });
+    const ben = await s.laptop('Ben', { autoApprove: false }, { approve });
 
-    const ashaId = [...hub.members.values()].find((m) => m.name === 'Asha')!.id;
-    hub.setOrchestrator(ashaId, 'mock');
-    const { plan, problems } = await hub.plan('Build a tiny calculator');
+    s.hub.setCaptain({ member: asha.id, provider: 'mock' });
+    const { plan, problems } = await s.hub.plan('Build a tiny calculator');
     expect(problems).toEqual([]);
     expect(plan.tasks.map((t) => t.id)).toEqual(['api', 'ui']);
+    expect(s.hub.phase).toBe('review');
+    expect(s.hub.captainCalls).toBe(1);
 
-    const finished = new Promise((r) => hub.once('finished', r));
-    await hub.run(plan);
-    await finished;
+    const end = finished(s.hub);
+    await s.hub.run(plan);
+    await end;
+    expect(s.hub.tasks.map((t) => t.state)).toEqual(['merged', 'merged']);
+    expect(order).toEqual(['api', 'ui']);
+    expect(s.hub.captainCalls).toBe(1); // everything after the plan was plain code
 
-    expect(hub.tasks.map((t) => t.state)).toEqual(['merged', 'merged']);
-    expect(order).toEqual(['api', 'ui']); // ui waited for api to merge
-    // Work went to both laptops.
-    expect(new Set(hub.tasks.map((t) => t.assignee)).size).toBe(2);
-
-    const check = join(root, 'check');
-    sh(root, 'clone', '-b', 'crew/integration', remote, check);
+    const check = checkout(s.root, s.remote);
     expect(existsSync(join(check, 'src/api.js'))).toBe(true);
     expect(existsSync(join(check, 'src/ui.js'))).toBe(true);
     expect(readFileSync(join(check, 'CREW_CONTRACTS.md'), 'utf8')).toMatch(/add\(a, b\)/);
     expect(existsSync(join(check, 'STRAY-api.txt'))).toBe(false);
-    expect(existsSync(join(check, 'STRAY-ui.txt'))).toBe(false);
-    expect(logs.join('\n')).toMatch(/threw away changes outside its files: STRAY-api.txt/);
+    expect(s.logs.join('\n')).toMatch(/threw away changes outside its files: STRAY-api.txt/);
+    expect(existsSync(join(check, '.crew/notes/api.md'))).toBe(true);
+
+    // The same context everywhere: on every laptop and in the repository.
+    await waitFor(() => /ui by/.test(asha.brief.text) && asha.brief.text === ben.brief.text);
+    expect(asha.brief.text).toContain('Built src/api.js');
+    expect(readFileSync(join(check, '.crew/brief.md'), 'utf8')).toContain('Built src/ui.js');
     // main was not touched.
     expect(sh(check, 'log', '--oneline', 'origin/main').trim().split('\n')).toHaveLength(1);
+    await s.close();
+  });
+
+  it('gives each worker the newest brief, with the notes of what was merged before it', async () => {
+    const s = await setup();
+    await s.laptop('Asha');
+    const prompts: Record<string, string> = {};
+    await withMock(
+      (i, original) => {
+        if (i.task) prompts[i.task.id] = i.prompt;
+        return original(i);
+      },
+      async () => {
+        const end = finished(s.hub);
+        await s.hub.run({ contracts: 'Ports: 4000', tasks: [task('api', ['api.js']), task('ui', ['ui.js'], { dependsOn: ['api'] })] });
+        await end;
+      },
+    );
+    expect(prompts.ui.startsWith('# Team brief')).toBe(true);
+    expect(prompts.ui).toContain('Ports: 4000');
+    expect(prompts.ui).toContain('api by Asha: Built api.js.');
+    expect(prompts.api).not.toContain('Built api.js');
+    await s.close();
+  });
+
+  it('hires workers when there is more to do than hands, up to the limit of the laptop', async () => {
+    const s = await setup();
+    const a = await s.laptop('Asha', { maxWorkers: 3 });
+    let now = 0;
+    let most = 0;
+    await withMock(
+      async (i, original) => {
+        most = Math.max(most, ++now);
+        await new Promise((r) => setTimeout(r, 400));
+        const r = await original(i);
+        now--;
+        return r;
+      },
+      async () => {
+        const end = finished(s.hub);
+        await s.hub.run({ contracts: 'c', tasks: ['a', 'b', 'c', 'd'].map((x) => task(x, [`${x}.js`])) });
+        await waitFor(() => a.workers.length === 3);
+        expect(new Set(a.workers.map((w) => w.name)).size).toBe(3);
+        await end;
+      },
+    );
+    expect(most).toBe(3);
+    await waitFor(() => a.workers.length === 1); // hired workers leave when the work is over
+    await s.close();
+  });
+
+  it('uses the provider and model the plan asked for, and several providers in one team', async () => {
+    const s = await setup();
+    const two: ProviderInfo[] = [{ id: 'mock', version: 'mock' }, { id: 'custom', version: 'x' }];
+    const { drivers } = await import('../src/core/drivers/index.js');
+    const original = drivers.custom.run;
+    const seen: string[] = [];
+    drivers.custom.run = async (i) => {
+      seen.push(`${i.task!.id} ${i.model}`);
+      writeFileSync(join(i.cwd, 'b.js'), 'b\n');
+      return { ok: true, text: 'ok' };
+    };
+    await s.laptop('Asha', { maxWorkers: 2 }, { providers: two });
+    const end = finished(s.hub);
+    await s.hub.run({ contracts: 'c', tasks: [task('a', ['a.js'], { provider: 'mock' }), task('b', ['b.js'], { provider: 'custom', model: 'small' })] });
+    await end;
+    drivers.custom.run = original;
+    expect(seen).toEqual(['b small']);
+    expect(s.hub.tasks.map((t) => [t.id, t.provider, t.state])).toEqual([['a', 'mock', 'merged'], ['b', 'custom', 'merged']]);
+    await s.close();
+  });
+
+  it('lets a laptop divide a large task among its own workers', async () => {
+    const s = await setup();
+    await s.laptop('Asha', { maxWorkers: 3 });
+    process.env.CREW_MOCK_PARTS = JSON.stringify([
+      { id: 'left', title: 'Left', prompt: 'p', owns: ['src/left.js'], dependsOn: [] },
+      { id: 'right', title: 'Right', prompt: 'p', owns: ['src/right.js'], dependsOn: [] },
+      { id: 'join', title: 'Join', prompt: 'p', owns: ['src/index.js'], dependsOn: ['left', 'right'] },
+    ]);
+    // Two standing workers, so one is free when the task arrives.
+    s.hub.members.values().next().value!.workers.length;
+    const agent = await s.laptop('Ben', { maxWorkers: 3, workers: [{ name: 'Ada', provider: 'mock' }, { name: 'Lin', provider: 'mock' }] });
+    try {
+      const end = finished(s.hub);
+      await s.hub.run({ contracts: 'c', tasks: [task('app', ['src/**'], { split: true, assignee: 'Ben' }), task('docs', ['docs.md'], { dependsOn: ['app'] })] });
+      await end;
+      expect(s.hub.tasks.map((t) => [t.id, t.state])).toEqual([['app', 'merged'], ['app-left', 'merged'], ['app-right', 'merged'], ['app-join', 'merged'], ['docs', 'merged']]);
+      expect(s.hub.tasks[1].parent).toBe('app');
+      expect(agent.id).toBeTruthy();
+      expect(existsSync(join(checkout(s.root, s.remote), 'src/index.js'))).toBe(true);
+    } finally {
+      delete process.env.CREW_MOCK_PARTS;
+    }
+    await s.close();
+  });
+
+  it('carries decisions and finished work into the next goal, on new branches', async () => {
+    const s = await setup();
+    const a = await s.laptop('Asha');
+    let end = finished(s.hub);
+    await s.hub.run({ contracts: 'first', tasks: [task('api', ['api.js'])] });
+    await end;
+    end = finished(s.hub);
+    await s.hub.run({ contracts: 'second', tasks: [task('api', ['api2.js'])] });
+    expect(s.hub.tasks[0].branch).toBe('crew/g2-api');
+    await end;
+    await waitFor(() => a.brief.text.includes('second'));
+    expect(a.brief.text).toContain('Built api.js');
+    expect(existsSync(join(checkout(s.root, s.remote), 'api2.js'))).toBe(true);
+    await s.close();
   });
 });

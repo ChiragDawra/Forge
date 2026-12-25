@@ -1,0 +1,180 @@
+// Small parts that everything else leans on.
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { toolActivity, toolKind } from '../src/core/activity.js';
+import { BeaconStore, type Beacon } from '../src/core/beacon.js';
+import { changedFiles, checkRemote, createLocalRemote, removeDir, revertFiles } from '../src/core/git.js';
+import { addEntry, BRIEF_MAX, newLedger, renderBrief } from '../src/core/ledger.js';
+import { DEFAULT_REST_MS, parseReset } from '../src/core/limits.js';
+import { pickName } from '../src/core/names.js';
+import { newTask } from '../src/core/plan.js';
+import { newTeamCode } from '../src/core/protocol.js';
+import { newName, tunnelUrl } from '../src/core/tunnel.js';
+import { nextMidnight, UsageBook } from '../src/core/usage.js';
+import { makeRemote, sh, tmp } from './helpers.js';
+
+describe('deleting a folder', () => {
+  it('works while somebody still writes into it', async () => {
+    const dir = tmp();
+    let n = 0;
+    const write = () => {
+      mkdirSync(join(dir, 'objects'), { recursive: true });
+      for (let i = 0; i < 20; i++) writeFileSync(join(dir, 'objects', `f${n++}`), 'x');
+    };
+    write();
+    const writer = setInterval(write, 1);
+    setTimeout(() => clearInterval(writer), 400);
+    await removeDir(dir);
+    clearInterval(writer);
+    expect(existsSync(dir)).toBe(false);
+  });
+});
+
+describe('the brief', () => {
+  const people = [{ id: 'm1', name: 'Asha' }];
+
+  it('shows goal, contracts, decisions, finished work and who does what', () => {
+    const l = newLedger('Build a shop', 'Port 4000');
+    addEntry(l, { kind: 'decision', by: 'Ada', text: 'Use\nSQLite' });
+    addEntry(l, { kind: 'done', by: 'Asha', taskId: 'api', text: 'Built /cart' });
+    const text = renderBrief(l, [newTask({ id: 'ui', title: 'Cart page', prompt: 'p', owns: ['src/ui/**'], state: 'running', assignee: 'm1' })], people);
+    expect(text).toContain('Goal: Build a shop');
+    expect(text).toContain('Port 4000');
+    expect(text).toContain('- Use SQLite (Ada)');
+    expect(text).toContain('- api by Asha: Built /cart');
+    expect(text).toContain('- ui: Cart page [src/ui/**] Asha is on it');
+    expect(renderBrief(newLedger(), [], people)).toBe('');
+  });
+
+  it('never grows past its limit, keeps the newest, and is the same for the same input', () => {
+    const l = newLedger('g'.repeat(5000), 'c'.repeat(20_000));
+    for (let i = 0; i < 300; i++) addEntry(l, { kind: i % 2 ? 'done' : 'decision', by: 'x', taskId: `t${i}`, text: `entry ${i} ${'y'.repeat(500)}` });
+    const tasks = Array.from({ length: 60 }, (_, i) => newTask({ id: `w${i}`, title: 'z'.repeat(200), prompt: '', owns: ['a'.repeat(300)] }));
+    const text = renderBrief(l, tasks, people);
+    expect(text.length).toBeLessThanOrEqual(BRIEF_MAX);
+    expect(text).toContain('entry 299');
+    expect(text).not.toContain('entry 1 ');
+    expect(text).toMatch(/Full text: CREW_CONTRACTS\.md/);
+    expect(text).toMatch(/## Other tasks/); // no section pushes another out
+    expect(renderBrief(l, tasks, people)).toBe(text);
+    expect(l.entries.length).toBe(200);
+  });
+});
+
+describe('limits', () => {
+  const now = new Date(2026, 11, 25, 14, 0).getTime();
+  it('reads when a limit ends', () => {
+    expect(parseReset('Try again in 2h 15m', now) - now).toBe(135 * 60_000);
+    expect(parseReset('try again in 35 minutes', now) - now).toBe(35 * 60_000);
+    expect(new Date(parseReset('limit reached, resets at 9pm', now)).getHours()).toBe(21);
+    expect(new Date(parseReset('resets 9:30', now)).getDate()).toBe(26); // already past today
+    expect(parseReset(`limit|${Math.floor(now / 1000) + 3600}`, now) - now).toBeCloseTo(3_600_000, -4);
+    expect(parseReset('usage limit reached', now) - now).toBe(DEFAULT_REST_MS);
+    expect(parseReset('in 400 days', now) - now).toBe(7 * 24 * 3_600_000);
+  });
+});
+
+describe('activity', () => {
+  it('names what a tool does and shortens paths', () => {
+    expect(['Bash', 'write_file', 'Grep', 'Read', 'mcp__crew__crew_send', 'apply_patch', 'WebSearch', 'TodoWrite'].map(toolKind)).toEqual(['run', 'edit', 'search', 'read', 'message', 'edit', 'search', 'edit']);
+    expect(toolActivity('Edit', { file_path: '/w/src/a.ts' }, '/w')).toMatchObject({ kind: 'edit', text: 'src/a.ts', file: 'src/a.ts' });
+    expect(toolActivity('Read', { file_path: '/private/w/src/a.ts' }, '/w').file).toBe('src/a.ts');
+    expect(toolActivity('Bash', { command: 'a\n'.repeat(500) }, '/w').text.length).toBeLessThanOrEqual(140);
+  });
+});
+
+describe('names, usage, tunnel', () => {
+  it('gives free names that stay the same', () => {
+    const a = pickName('m1:1', []);
+    expect(pickName('m1:1', [])).toBe(a);
+    expect(pickName('m1:1', [a.toUpperCase()])).not.toBe(a);
+    const all: string[] = [];
+    for (let i = 0; i < 80; i++) all.push(pickName(`x${i}`, all));
+    expect(new Set(all).size).toBe(80);
+  });
+
+  it('counts tokens per day, keeps them over a restart, and knows the cap', async () => {
+    const path = join(tmp(), 'usage.json');
+    const a = new UsageBook(path);
+    a.add('claude', { input: 900, output: 100 });
+    a.add('claude');
+    await a.flush();
+    const b = new UsageBook(path);
+    expect(b.today()).toEqual({ claude: { input: 900, output: 100, runs: 2 } });
+    expect([b.overCap('claude', { claude: 1000 }), b.overCap('claude', { claude: 1001 }), b.overCap('claude')]).toEqual([true, false, false]);
+    writeFileSync(path, JSON.stringify({ date: '2001-01-01', providers: { claude: { input: 5, output: 5, runs: 1 } } }));
+    expect(new UsageBook(path).today()).toEqual({});
+    expect(new Date(nextMidnight()).getHours()).toBe(0);
+  });
+
+  it('waits until the name of a new tunnel exists, and gives up asking where that is not allowed', async () => {
+    const waits = { again: 1, blind: 30, all: 500 };
+    const error = (code: string) => Object.assign(new Error(code), { code });
+    let n = 0;
+    const late = async () => {
+      if (++n < 6) throw error('ENOTFOUND');
+      return ['104.16.0.1'];
+    };
+    expect(await newName('x.trycloudflare.com', () => false, late, waits)).toEqual(['104.16.0.1']);
+    expect(n).toBe(6);
+    const start = Date.now();
+    expect(await newName('x.trycloudflare.com', () => false, async () => Promise.reject(error('ETIMEOUT')), waits)).toEqual([]);
+    expect(Date.now() - start).toBeGreaterThanOrEqual(28);
+    expect(await newName('x.trycloudflare.com', () => true, late, waits)).toEqual([]);
+  });
+
+  it('finds the tunnel address and not the API address', () => {
+    expect(tunnelUrl('dial https://api.trycloudflare.com/tunnel ... |  https://funny-four-word-name.trycloudflare.com  |')).toBe('funny-four-word-name.trycloudflare.com');
+    expect(tunnelUrl('https://api.trycloudflare.com/tunnel')).toBeUndefined();
+  });
+});
+
+describe('git helpers', () => {
+  it('lists both sides of a rename and undoes every kind of change', async () => {
+    const { root, remote } = makeRemote();
+    const dir = join(root, 'w');
+    sh(root, 'clone', '-q', remote, dir);
+    sh(dir, 'mv', 'README.md', 'NEW.md');
+    writeFileSync(join(dir, 'a b.txt'), 'x');
+    const files = await changedFiles(dir);
+    expect(files.sort()).toEqual(['NEW.md', 'README.md', 'a b.txt']);
+    await revertFiles(dir, files);
+    expect(sh(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('makes a repository for solo teams and explains a missing one', async () => {
+    const dir = await createLocalRemote(join(tmp(), 'project.git'));
+    expect(await createLocalRemote(dir)).toBe(dir); // twice is fine
+    expect(await checkRemote(dir)).toEqual({ ok: true, empty: false });
+    expect(await checkRemote(join(dir, 'nope'))).toMatchObject({ ok: false });
+  });
+});
+
+describe('beacon', () => {
+  const b = (hub: string, epoch = 1): Beacon => ({ hub, epoch, relay: `ws://${hub}`, at: 1 });
+
+  it('lets exactly one laptop win when several want the main role', async () => {
+    const { remote } = makeRemote();
+    const team = newTeamCode();
+    const stores = Array.from({ length: 5 }, () => new BeaconStore(tmp('beacon-'), remote, team, 'pass'));
+    expect(await stores[0].read()).toEqual({ sha: '' });
+    expect(await stores[0].write(b('first'), '')).toBe(true);
+    const { sha, beacon } = await stores[1].read();
+    expect(beacon).toEqual(b('first'));
+    const wins = await Promise.all(stores.slice(1).map((s, i) => s.write(b(`m${i}`, 2), sha)));
+    expect(wins.filter(Boolean)).toHaveLength(1);
+    const seen = await Promise.all(stores.map((s) => s.read()));
+    expect(new Set(seen.map((s) => s.beacon!.hub)).size).toBe(1);
+    expect(seen[0].beacon!.hub).toBe(`m${wins.indexOf(true)}`);
+  });
+
+  it('is unreadable without the passcode, and an unreachable server is an error, not "nobody"', async () => {
+    const { remote } = makeRemote();
+    await new BeaconStore(tmp(), remote, 'ABCD-EFGH', 'right').write(b('x'), '');
+    const other = await new BeaconStore(tmp(), remote, 'ABCD-EFGH', 'wrong').read();
+    expect(other.beacon).toBeUndefined();
+    expect(other.sha).not.toBe('');
+    await expect(new BeaconStore(tmp(), join(remote, 'gone'), 'ABCD-EFGH', 'right').read()).rejects.toThrow();
+  });
+});

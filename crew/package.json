@@ -4,7 +4,8 @@
   "description": "Forge Crew: one orchestrator plans, and every laptop's own AI coding CLI (Claude Code, Antigravity, Codex or OpenCode) builds its part",
   "type": "module",
   "private": true,
-  "author": "Chirag",
+  "author": "Chirag Dawra",
+  "license": "MIT",
   "main": "./out/main/index.js",
   "bin": {
     "crew": "./dist/cli.js"
@@ -18,27 +19,41 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.desktop.json --noEmit",
     "test": "vitest run",
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
-    "package": "electron-vite build && electron-builder",
-    "pretest": "tsc -p tsconfig.json"
+    "dev:web": "vite --config vite.web.config.ts",
+    "dev:window": "vite --config vite.web.config.ts --mode window",
+    "build:web": "vite build --config vite.web.config.ts",
+    "build": "electron-vite build && npm run build:web",
+    "package": "npm run build && electron-builder",
+    "pretest": "tsc -p tsconfig.json",
+    "smoke": "node scripts/drive-app.mjs",
+    "notices": "node scripts/notices.mjs",
+    "icon": "electron scripts/make-icon.cjs"
   },
   "dependencies": {
     "cross-spawn": "^7.0.6",
     "ws": "^8.18.3"
   },
   "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/martian-mono": "^5.3.1",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.2",
+    "@noble/hashes": "^2.5.1",
     "@types/cross-spawn": "^6.0.6",
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@types/ws": "^8.5.14",
     "@vitejs/plugin-react": "^4.3.4",
+    "@vitest/coverage-v8": "^3.2.7",
     "electron": "^33.4.0",
     "electron-builder": "^25.1.8",
     "electron-vite": "^3.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "typescript": "^5.7.3",
+    "uqr": "^0.1.3",
     "vite": "^6.2.2",
     "vitest": "^3.2.4"
   },
@@ -52,19 +67,72 @@
       "out/**/*",
       "package.json"
     ],
+    "asarUnpack": [
+      "out/preload/tools.cjs",
+      "out/web/**/*"
+    ],
+    "protocols": [
+      {
+        "name": "Forge Crew invite",
+        "schemes": [
+          "forgecrew"
+        ]
+      }
+    ],
+    "artifactName": "Forge-Crew-${version}-${os}-${arch}.${ext}",
+    "publish": null,
+    "copyright": "Copyright © 2026 Chirag Dawra",
+    "extraResources": [
+      {
+        "from": ".",
+        "to": "licences",
+        "filter": [
+          "LICENSE",
+          "THIRD-PARTY-NOTICES.txt"
+        ]
+      }
+    ],
     "mac": {
-      "target": "dmg",
-      "category": "public.app-category.developer-tools"
+      "extraResources": [
+        {
+          "from": "node_modules/electron/dist",
+          "to": "licences",
+          "filter": [
+            "LICENSES.chromium.html"
+          ]
+        }
+      ],
+      "target": [
+        {
+          "target": "dmg"
+        },
+        {
+          "target": "zip"
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Forge Crew connects the laptops of your team on the same Wi-Fi."
+      }
     },
     "win": {
       "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
     },
     "linux": {
       "target": [
         "AppImage",
         "deb"
       ],
-      "category": "Development"
-    }
+      "category": "Development",
+      "maintainer": "Forge Crew",
+      "desktop": {
+        "MimeType": "x-scheme-handler/forgecrew;"
+      }
+    },
+    "afterPack": "./scripts/after-pack.cjs"
   }
 }

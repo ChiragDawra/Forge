@@ -1,23 +1,77 @@
 # Forge Crew
 
-One orchestrator plans, and every teammate's laptop builds its part with its own AI coding CLI.
+One orchestrator plans, and every teammate's laptop builds its part with the AI coding tools that person already has.
 
-- **Teams over the internet.** The owner creates a team; others join with an invite link, or a team code and passcode.
-- **Any provider can orchestrate.** The owner picks any member's Claude Code, Antigravity CLI, Codex or OpenCode as the planner.
-- **Each laptop is a mini orchestrator.** It asks its person before taking work, picks which of its own CLIs runs each task, guards the task's files, and sends back only a short summary.
-- **Subscription logins stay put.** Forge Crew runs the official CLIs that each person already signed in to. It never reads, stores or sends a password, token or API key.
-- **Stays in sync.** Contracts first, one owner per file, dependencies wait, ordered merges, conflicts fixed by the laptop that caused them, shared notes through git.
-- **Keeps going.** If a laptop drops off or a CLI hits its usage limit, the task moves to another laptop with its partial work.
-- **Light orchestrator.** One planning call per goal. Scheduling, merging and repair are plain code.
-- **One connector list per person.** Add MCP connectors once; every CLI on that laptop gets them, plus the built-in team memory.
+[![Forge Crew, 25 second video](brag-output/brag.jpg)](brag-output/brag.mp4)
 
-Start with [GUIDE.md](GUIDE.md). The design is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The video shows the real app with its demo team. Music: Sascha Ende, [ende.app](https://ende.app), CC BY 4.0. All credits are in [brag-output](brag-output/README.md).
+
+- **Any provider can lead.** The owner picks who plans (the Captain) and with which provider and model. The others work as sub-agents: Claude Code, Antigravity, OpenCode, Codex, Gemini CLI, or a command of your own.
+- **A team of laptops.** Create a team, send the invite link or the code and passcode. Each laptop runs its own workers and asks its person before it takes work.
+- **One shared context.** Contracts, plan, decisions and results are one brief that every worker reads. Workers can ask each other questions, also across laptops and providers.
+- **It keeps going.** A tool at its limit rests and its task moves on. A laptop that disappears loses its tasks to the others. If the main laptop disappears, another one takes over.
+- **No API keys.** It runs the official tools with the sign-ins you already have. It does not read or pass on those sign-ins.
+- **You can watch it.** All laptops, workers, tasks and messages are on one table in the app, for teams of up to 15.
+- **You can steer it from your phone.** Scan a code, type your password, and do what you can do at your laptop.
+
+## Start
+
+Needs Node 20 or newer, and git.
 
 ```bash
 cd crew
 npm install
-npm test            # builds, then runs 20 tests with a mock CLI and local git remotes
-npm run build:cli   # the `crew` command in dist/cli.js
-npm run dev         # the desktop app (Electron)
-npm run package     # installers for macOS, Windows and Linux (build on each OS)
+npm run dev
 ```
+
+Press **Practice run** first. It shows the whole flow with pretend agents and uses no tokens.
+
+## Teams on different networks
+
+| Way | What it needs |
+| --- | --- |
+| Same Wi-Fi | nothing |
+| Go online | `cloudflared` on the main laptop, no account; the address changes each time |
+| Your own relay | `relay-worker/` on Cloudflare's free plan: `cd relay-worker && npm install && npm run deploy` |
+
+Relays only pass on encrypted messages. They never see passcodes, code or tasks.
+
+## Check and package
+
+```bash
+npm test                              # everything except the window
+npm run build && npm run smoke        # uses the real app, including two copies as two laptops
+npm test --prefix relay-worker        # the Cloudflare relay, on this computer
+npm run notices                       # licences of the packages inside, after changing them
+npm run package                       # installers for the system you are on
+```
+
+Installers are not signed, so macOS and Windows ask once whether to open them.
+
+## State of things
+
+| Part | Checked with |
+| --- | --- |
+| Claude Code, OpenCode | real runs, two members on one Mac |
+| Antigravity | one small real run, not in a team |
+| Codex | real single runs: files, commands, team tools, structured answers. Not yet in a team |
+| Gemini CLI | not run yet |
+| Big teams | 15 laptops with 60 workers, and one laptop with 15, with practice agents on one Mac |
+| Go online, phone page | through a real Cloudflare tunnel, in a phone-sized browser window. Not yet on a real phone |
+| Packaged app | macOS on Apple silicon |
+| Windows, Linux | the workflow in `.github/workflows/crew.yml` is written, but has not run yet |
+| Own website | settings for Vercel are in `vercel.json`; its install and build steps were run in a clean copy, not on Vercel itself |
+| Relay on Cloudflare, Docker image | not deployed yet; page and relay were checked locally |
+| Two physical laptops | not tried yet |
+
+## Documents
+
+- **[Guide](GUIDE.md):** setting up a team, connecting laptops, permissions, phone, and what to do when something goes wrong.
+- **[Sharing](SHARING.md):** giving the app to others, and what happens on their laptops.
+- **[Improvement plan](docs/09-IMPROVEMENT-PLAN.md):** what was found and fixed, and what comes next.
+
+[Reference study](docs/01-REFERENCE-STUDY.md) · [Product requirements](docs/02-PRD.md) · [Tech stack](docs/03-TECH-STACK.md) · [System design](docs/04-SYSTEM-DESIGN.md) · [Agents](docs/05-AGENT-DESIGN.md) · [App flow](docs/06-APP-FLOW.md) · [Simulation and UI](docs/07-SIMULATION-AND-UI.md) · [Build and test plan](docs/08-BUILD-AND-TEST-PLAN.md) · [Map of the code](docs/ARCHITECTURE.md)
+
+## Licence
+
+[MIT](LICENSE), © 2026 Chirag Dawra. The packages and fonts inside have their own licences: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

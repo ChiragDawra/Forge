@@ -1,0 +1,89 @@
+# Improvement plan
+
+What I would check and improve if this were my own project: what was found, what is done, and what comes next in which order. As of 25 December 2026.
+
+## 1. How it was checked
+
+Not only by reading code, but by being the people who use it, by hand and in automatic tests with a practice agent:
+
+| As | What was tried |
+|---|---|
+| Owner | Create a team, choose a Captain, plan, change the plan, start, pause, move and retry tasks, add a task, take the main role back, leave |
+| Teammate | Join by link, allow and refuse, stop work, lose the connection, come back |
+| Somebody who should not get in | Wrong passcode, wrong phone password, another person's id, old results, orders without the right |
+| Owner on the road | Sign in on a phone-sized page, run a whole goal, create a worker, come back over a real internet address |
+| A big team | 15 laptops with 60 workers; one laptop with 15 workers |
+
+## 2. Found and fixed
+
+| | Fault | Effect | Now |
+|---|---|---|---|
+| 1 | **Security.** A member's id, visible to the whole team, was enough to act as the owner | Any teammate could give the owner's orders | Every laptop signs with a key of its own |
+| 2 | "Go online" gave up after a fixed time, before Cloudflare had published the new address | It could fail although the tunnel worked | It asks until the address exists, up to a minute. It took 8 to 24 seconds in seven timed tries, and 36 in the app |
+| 3 | A main laptop that left could come back at the wrong moment | The next handover broke | It stays away until it is opened again |
+| 4 | Unknown orders were accepted without a word | You thought something had happened | They are refused with a reason |
+| 5 | Codex refuses to run in a folder without git, and planning calls run in an empty one | Codex could not have been Captain | Fixed. Files, commands, team tools and structured answers were tried with the real Codex, not yet in a team |
+| 6 | Notices appeared behind open windows | Errors could not be seen | They are always on top |
+| 7 | The title "Add a task" was white on white | Not readable in light colors | Fixed |
+| 8 | On tablets the top bar ran past the edge | "Leave" was cut off | Less important buttons moved into "More" |
+| 9 | Removing a team right after leaving could fail, because git was still tidying up in its folder | "Remove" showed an error now and then | It tries again for a few seconds |
+
+## 3. Built in this round
+
+| You asked for | What there is now |
+|---|---|
+| Codex | Installed and run for real. The app offers the models and effort levels Codex reports itself |
+| Workers like in Munder | Eight kinds of workers to start from, or your own kind. Name, role, tool, model, effort, own instructions, commands, skills. Change, copy, pause, remove. Up to 15 on a laptop |
+| 4 to 15 people | Places, colors and labels for 15 laptops, and a table that adapts to window, tablet and phone. The plan grows with the number of workers |
+| Web app and phone | A page with sign-in and password that can do what the owner can. It comes from the main laptop, a relay, or a website of your own |
+| Licence | MIT, with the licences of everything inside |
+| Sharing | [Guide](../SHARING.md), and a workflow that builds installers and prepares a release |
+
+## 4. What comes next
+
+Ordered by what could spoil a real hackathon.
+
+### First: before anybody depends on it
+
+| | What | Why | Done when |
+|---|---|---|---|
+| 1 | Two physical laptops, then four | All teams so far were copies on one Mac. Firewalls and sleep behave differently on real ones | The rehearsal in the [sharing guide](../SHARING.md#6-rehearse-once) passes |
+| 2 | Let the workflow run once on GitHub | Windows and Linux are written but were never started | All three systems are green |
+| 3 | A real phone, on mobile data | The page was tried in a phone-sized browser window | Goal, plan, start and allow work from outside |
+| 4 | A real goal with three different AI tools in one team | Each was tried, but never three together on something bigger | The result runs without repair by hand |
+
+### Then: worth the most to users
+
+| | What | Why |
+|---|---|---|
+| 5 | Try the result inside the app: start it and show the page | "Does it work?" is the first question after "Finished" |
+| 6 | See the changes of a task before it is merged | People trust agents more when they can look |
+| 7 | Tell the phone when somebody has to decide | Today the page has to be open to show a question |
+| 8 | Look for new versions | Teams with mixed versions are the most likely source of odd errors |
+| 9 | Templates for goals, such as "web app with login" | Good contracts are the hard part of a plan |
+
+### Later: good, but not urgent
+
+| | What | Why it can wait |
+|---|---|---|
+| 10 | Signed installers | Costs money every year. "Open Anyway" works |
+| 11 | A terminal view per worker, like Munder has | Needs a native module for each system. The live list of actions covers most of it |
+| 12 | Scenes made in Blender | The table is drawn by code, needs no image files and stays sharp. 3D models would be a second way to draw the same state, so nothing else has to change |
+| 13 | Several rooms or teams at the same time | One team per app is enough for a hackathon |
+
+## 5. What I would not build
+
+- **Sharing one person's plan or key with the team.** It breaks the terms of the providers.
+- **Merging into `main` by itself.** The last look belongs to a person.
+- **A server of our own with accounts.** It would cost money, hold people's data, and be one more thing that can fail during a hackathon.
+
+## 6. Known limits
+
+- Anybody with the passcode can read the team's state. The passcode is the key to the room.
+- The first sign-in with a password needs that person's own laptop to be connected.
+- What a phone receives passes through the main laptop, which could read it.
+- Without a website of your own, the phone page's internet address changes every time the team goes online.
+- On the home Wi-Fi the page is plain `http`. Its messages are encrypted all the same, but the page itself is not protected against somebody who controls that network.
+- "See the result" on a phone needs a project on a git server.
+- A laptop started with the `crew` command answers orders to the team from a phone, but not changes of its own settings.
+- Quick tunnels come without a promise that they stay up. For regular use, take your own relay.
