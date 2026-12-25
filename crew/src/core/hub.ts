@@ -293,12 +293,7 @@ export class Hub extends EventEmitter {
     clearTimeout(this.flush);
     this.flush = undefined;
     if (this.closed) return;
-    const text = renderBrief(this.ledger, this.tasks, this.roster());
-    if (text !== this.brief.text) {
-      this.ledger.version++;
-      this.brief = { version: this.ledger.version, text };
-      this.link.broadcast({ type: 'brief', ...this.brief });
-    }
+    this.tellBrief();
     const s = this.state();
     const key = JSON.stringify({ ...s, seq: 0 });
     if (key === this.lastState) return;
@@ -306,6 +301,14 @@ export class Hub extends EventEmitter {
     s.seq = ++this.seq;
     this.link.broadcast({ type: 'state', state: s });
     this.emit('update', s);
+  }
+
+  private tellBrief(): void {
+    const text = renderBrief(this.ledger, this.tasks, this.roster());
+    if (text === this.brief.text) return;
+    this.ledger.version++;
+    this.brief = { version: this.ledger.version, text };
+    this.link.broadcast({ type: 'brief', ...this.brief });
   }
 
   /* ---------------------------------------------------------------- people come and go */
@@ -671,9 +674,14 @@ export class Hub extends EventEmitter {
     if (this.phase === 'running' && this.link.ready && !this.frozen) {
       const weight = new Map(this.tasks.map((t) => [t.id, this.dependents(t.id).size]));
       const ready = this.tasks.filter((t) => t.state === 'ready' && !this.rescuing.has(t.id)).sort((a, b) => weight.get(b.id)! - weight.get(a.id)!);
+      let told = false;
       for (const t of ready) {
         const x = this.best(t);
-        if (x) this.offer(t, x.m, x.w);
+        if (!x) continue;
+        // First the brief, then the work: a fast laptop starts before the next update would reach it.
+        if (!told) this.tellBrief();
+        told = true;
+        this.offer(t, x.m, x.w);
       }
       this.checkEnd();
     }

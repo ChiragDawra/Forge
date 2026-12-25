@@ -48,6 +48,13 @@ describe('end to end with the practice agent', () => {
     const s = await setup();
     await s.laptop('Asha');
     const prompts: Record<string, string> = {};
+    // What the main laptop sent last when it handed out each task, however slow this computer is.
+    const link = (s.hub as unknown as { link: { broadcast(m: { type: string; text?: string }): void; send(to: string, m: { type: string; task?: { id: string } }): void } }).link;
+    const [broadcast, send] = [link.broadcast.bind(link), link.send.bind(link)];
+    const known: Record<string, string> = {};
+    let last = '';
+    link.broadcast = (m) => (m.type === 'brief' && (last = m.text!), broadcast(m));
+    link.send = (to, m) => (m.type === 'offer' && (known[m.task!.id] = last), send(to, m));
     await withMock(
       (i, original) => {
         if (i.task) prompts[i.task.id] = i.prompt;
@@ -59,6 +66,8 @@ describe('end to end with the practice agent', () => {
         await end;
       },
     );
+    expect(known.api).toContain('Ports: 4000');
+    expect(known.ui).toContain('api by Asha: Built api.js.');
     expect(prompts.ui.startsWith('# Team brief')).toBe(true);
     expect(prompts.ui).toContain('Ports: 4000');
     expect(prompts.ui).toContain('api by Asha: Built api.js.');
@@ -74,7 +83,7 @@ describe('end to end with the practice agent', () => {
     await withMock(
       async (i, original) => {
         most = Math.max(most, ++now);
-        await new Promise((r) => setTimeout(r, 400));
+        await waitFor(() => most === 3); // nobody goes on before three work at the same time
         const r = await original(i);
         now--;
         return r;

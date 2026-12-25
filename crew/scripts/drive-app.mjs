@@ -4,6 +4,7 @@
 //   npm run build && npm run smoke            the app from this folder
 //   npm run smoke -- --app <path to program>  a packaged app
 //   npm run smoke -- --shots <folder>         also keep pictures
+//   npm run smoke -- --size 1000x700          in a small window, where some buttons move into "More"
 //   npm run smoke -- --online                 also through a real Cloudflare tunnel (needs cloudflared)
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,6 +19,7 @@ const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.i
 const packaged = arg('--app');
 const shots = arg('--shots');
 const online = process.argv.includes('--online');
+const size = arg('--size')?.split('x').map(Number);
 if (shots) mkdirSync(shots, { recursive: true });
 const program = packaged ?? (await import('electron')).default;
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'crew-smoke-')));
@@ -79,6 +81,7 @@ async function open(name, { link, profile = {} } = {}) {
     });
   await send('Runtime.enable');
   await send('Page.enable');
+  if (size) await send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 0, mobile: false });
 
   app.errors = errors;
   app.js = async (code) => {
@@ -108,6 +111,13 @@ async function open(name, { link, profile = {} } = {}) {
       await sleep(80);
     }
     throw new Error(`${name} has no button "${label}"`);
+  };
+  /** Leave the team. On a small screen the button is behind "More". */
+  app.leave = async () => {
+    if (!(await app.js(`return [...document.querySelectorAll('.top button')].some((b) => b.innerText.trim() === 'Leave')`))) await app.press('More');
+    await app.press('Leave');
+    await app.see(/Leave .+\?/);
+    await app.press('Leave');
   };
   /** Type like a person: focus, then real input events. */
   app.type = async (selector, text) => {
@@ -159,8 +169,7 @@ async function practice() {
   await a.see('Prices are whole numbers in cents.');
   await a.shot('5-board');
   say(`practice run finished, drawn at ${Math.round(fps)} frames per second`);
-  await a.press('Leave');
-  await a.press('Leave');
+  await a.leave();
   await a.see('Create a team');
   check(await a.quit(), 'the app did not close');
 }

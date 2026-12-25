@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AgentLink } from './link.js';
-import { changedFiles, commit, ensureClone, git, removeDir, revertFiles, saveProgress } from './git.js';
+import { changedFiles, commit, ensureClone, git, identity, removeDir, revertFiles, saveProgress } from './git.js';
 import { matchesAny } from './glob.js';
 import { cleanWorkers, INTERNAL_FILES, strictest, type Connector, type Profile, type WorkerSetup } from './connectors.js';
 import { getDriver } from './drivers/index.js';
@@ -650,7 +650,12 @@ export class Agent extends EventEmitter {
     await git(this.repo, ['worktree', 'add', '--detach', wt, from || `origin/${this.integration}`]);
     if (!from) return;
     if (task.repair) {
-      await git(wt, ['merge', '--no-ff', '--no-commit', `origin/${this.integration}`], true);
+      try {
+        await git(wt, [...(await identity(wt)), 'merge', '--no-ff', '--no-commit', `origin/${this.integration}`]);
+      } catch (e) {
+        // A conflict is what the worker is here for. Anything else must not look like one.
+        if (!(await git(wt, ['ls-files', '--unmerged'])).trim()) throw e;
+      }
       // Remember the merged state so only the worker's own out-of-scope edits are undone.
       for (const f of await changedFiles(wt)) before.set(f, existsSync(join(wt, f)) ? await readFile(join(wt, f)) : null);
       return;

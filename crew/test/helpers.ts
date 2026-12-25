@@ -29,10 +29,10 @@ export function makeRemote(): { root: string; remote: string } {
   return { root, remote };
 }
 
-/** A fresh copy of the integration branch. */
+/** A fresh copy of the integration branch, byte for byte as it is in the repository. */
 export function checkout(root: string, remote: string, branch = 'crew/integration'): string {
   const dir = join(root, `check-${newId(3)}`);
-  sh(root, 'clone', '-q', '-b', branch, remote, dir);
+  sh(root, 'clone', '-q', '-c', 'core.autocrlf=false', '-b', branch, remote, dir);
   return dir;
 }
 

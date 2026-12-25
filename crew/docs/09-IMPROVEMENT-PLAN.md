@@ -27,6 +27,8 @@ Not only by reading code, but by being the people who use it, by hand and in aut
 | 7 | The title "Add a task" was white on white | Not readable in light colors | Fixed |
 | 8 | On tablets the top bar ran past the edge | "Leave" was cut off | Less important buttons moved into "More" |
 | 9 | Removing a team right after leaving could fail, because git was still tidying up in its folder | "Remove" showed an error now and then | It tries again for a few seconds |
+| 10 | On a computer where nobody has told git a name, a merge conflict could not be repaired | The task failed after two tries. Found by the first run on Linux and Windows | The app brings its own name for this step too, and a merge that fails for another reason is no longer taken for a conflict |
+| 11 | A fast laptop could start a task before the newest brief had reached it | The worker did not know what had just been merged. Found by the first run on Linux | The brief always goes out before the task |
 
 ## 3. Built in this round
 

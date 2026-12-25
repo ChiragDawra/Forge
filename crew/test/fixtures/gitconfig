@@ -1,0 +1,6 @@
+# The tests run as on the least helpful computer: nobody has told git a name, git may not guess one,
+# and it changes line ends on the way out, as Git for Windows does.
+[user]
+	useConfigOnly = true
+[core]
+	autocrlf = true

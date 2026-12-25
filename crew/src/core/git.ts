@@ -57,7 +57,7 @@ export const isRejected = (e: unknown) => /\[rejected\]|non-fast-forward|fetch f
 const IDENTITY = ['-c', 'user.name=Forge Crew', '-c', 'user.email=crew@forge.local'];
 
 /** The repo's configured identity, or a neutral one if none is set. */
-async function identity(cwd: string): Promise<string[]> {
+export async function identity(cwd: string): Promise<string[]> {
   return (await git(cwd, ['config', 'user.name'], true)).trim() && (await git(cwd, ['config', 'user.email'], true)).trim() ? [] : IDENTITY;
 }
 
