@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>Forge Crew</title>
+<script src="assets/gsap.min.js"></script>
+<style>
+@font-face { font-family: Bricolage; src: url(assets/fonts/bricolage.woff2) format("woff2"); font-weight: 200 800; }
+@font-face { font-family: Instrument; src: url(assets/fonts/instrument.woff2) format("woff2"); font-weight: 400 700; }
+@font-face { font-family: Martian; src: url(assets/fonts/martian.woff2) format("woff2"); font-weight: 100 800; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #1f6b5a; }
+#root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #1f6b5a; color: #16211e; font-family: Instrument, sans-serif; }
+.scene { position: absolute; inset: 0; overflow: hidden; }
+.mat { position: absolute; inset: 0; }
+.glow { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 50%, #3d9a83 0%, #1f6b5a00 62%); }
+h1, h2 { font-family: Bricolage, sans-serif; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+.head { position: absolute; left: 0; width: 1920px; text-align: center; color: #ffffff; font-size: 156px; }
+.sheet { position: absolute; width: 700px; height: 236px; background: #f6f7f4; border-radius: 14px; box-shadow: 0 12px 34px #0a2f2759; overflow: hidden; }
+.tab { height: 76px; padding: 0 32px; display: flex; align-items: center; font: 700 34px Instrument, sans-serif; }
+.code { height: 160px; padding: 0 32px; display: flex; align-items: center; font: 500 40px Martian, monospace; letter-spacing: -0.06em; white-space: pre; }
+.fn { position: relative; }
+.wave { position: absolute; left: 0; right: 0; bottom: -16px; height: 10px; background: #b9321f; border-radius: 5px; transform-origin: 0 50%; }
+.s-asha, .s-chen { left: 110px; } .s-ben, .s-dia { left: 1110px; }
+.s-asha, .s-ben { top: 104px; } .s-chen, .s-dia { top: 740px; }
+.cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.cam video { display: block; }
+.strip { position: absolute; background: #f6f7f4; border-radius: 14px; box-shadow: 0 12px 34px #0a2f2759; font: 800 76px/1.08 Bricolage, sans-serif; letter-spacing: -0.02em; padding: 26px 44px 30px; white-space: nowrap; }
+.side { position: absolute; left: 1360px; width: 464px; white-space: normal; }
+.small { font: 500 40px/1.28 Instrument, sans-serif; letter-spacing: 0; color: #56655f; }
+.mark { position: absolute; background: #f4c430; border-radius: 6px; transform-origin: 0 50%; }
+#phone { position: absolute; left: 1170px; top: 60px; width: 460px; height: 960px; border-radius: 64px; background: #16211e; box-shadow: 0 24px 60px #0a2f2780; }
+#screen { position: absolute; left: 16px; top: 16px; width: 428px; height: 928px; border-radius: 50px; overflow: hidden; }
+#tap { position: absolute; left: 58.7px; top: 698px; width: 0; height: 0; }
+#tap i { position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; border-radius: 50%; background: #16211e80; border: 5px solid #ffffff; }
+.end { position: absolute; inset: 0; background: #f6f7f4; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="25" data-width="1920" data-height="1080">
+
+    <!-- 1. Nothing fits, 0 to 3.27 -->
+    <section class="scene clip" id="sc1" data-start="0" data-duration="3.3" data-track-index="5">
+      <div class="glow" id="glow1"></div>
+      <div id="s1">
+        <div class="sheet s-asha" id="a-asha"><div class="tab" style="background:#2f6fe0;color:#ffffff">Asha's laptop</div><div class="code"><span class="fn">addToCart<i class="wave"></i></span>(id, qty)</div></div>
+        <div class="sheet s-ben" id="a-ben"><div class="tab" style="background:#f08a2c;color:#16211e">Ben's laptop</div><div class="code"><span class="fn">cart_add<i class="wave"></i></span>(item)</div></div>
+        <div class="sheet s-chen" id="a-chen"><div class="tab" style="background:#c93a7c;color:#ffffff">Chen's laptop</div><div class="code"><span class="fn">pushItem<i class="wave"></i></span>(stall, n)</div></div>
+        <div class="sheet s-dia" id="a-dia"><div class="tab" style="background:#7d4fd1;color:#ffffff">Dia's laptop</div><div class="code"><span class="fn">basket.put<i class="wave"></i></span>(food)</div></div>
+      </div>
+      <h1 class="head" id="h1a" style="top:456px">Everybody vibe codes.</h1>
+      <h1 class="head" id="h1b" style="top:456px">Nothing fits.</h1>
+    </section>
+
+    <!-- 2. The table, 3.27 to 6.56 -->
+    <section class="scene" id="sc2">
+      <div class="cam" id="cam2"><video id="v2" class="clip" src="assets/video/table.mp4" muted playsinline data-start="3.27" data-duration="3.29" data-track-index="1" width="2560" height="1440" ></video></div>
+      <div class="clip" id="t2" data-start="3.27" data-duration="3.29" data-track-index="6">
+        <div class="strip side" id="t2s" style="top:276px;padding:40px 40px 44px">
+          <h1 style="font-size:142px;line-height:.92">Forge<br>Crew</h1>
+          <p class="small" id="t2p" style="margin-top:34px;color:#16211e">One AI plans.<br>Every laptop builds.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. One goal, 6.56 to 8.74 -->
+    <section class="scene" id="sc3">
+      <div class="cam" id="cam3"><video id="v3" class="clip" src="assets/video/goal.mp4" muted playsinline data-start="6.56" data-duration="2.18" data-track-index="1" width="2560" height="1440" ></video></div>
+      <div class="clip" id="t3" data-start="6.56" data-duration="2.18" data-track-index="7"><div class="strip" id="t3s" style="left:662px;top:236px">Type one goal.</div></div>
+    </section>
+
+    <!-- 4. One contract, 8.74 to 10.93 -->
+    <section class="scene" id="sc4">
+      <div class="cam" id="cam4"><video id="v4" class="clip" src="assets/video/plan.mp4" muted playsinline data-start="8.74" data-duration="2.19" data-track-index="1" width="2560" height="1440" ></video></div>
+      <div class="clip" id="t4" data-start="8.74" data-duration="2.19" data-track-index="8">
+        <div class="strip" id="t4s" style="left:96px;top:650px;width:1330px">
+          <div id="t4h">Everyone gets the same contract.</div>
+          <div style="position:relative;margin-top:22px;height:72px;width:1150px"><i class="mark" id="t4m" style="left:-14px;top:0;width:1150px;height:72px"></i><span style="position:absolute;left:0;top:0;font:500 40px/72px Martian,monospace;letter-spacing:-.06em">addToCart(itemId: string, qty: number): Cart</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Building, and Ben drops out, 10.93 to 15.29 -->
+    <section class="scene" id="sc5">
+      <div class="cam" id="cam5"><video id="v5" class="clip" src="assets/video/build.mp4" muted playsinline data-start="10.93" data-duration="4.36" data-track-index="1" width="2560" height="1440" ></video></div>
+      <div class="clip" id="t5" data-start="10.93" data-duration="2.18" data-track-index="9"><div class="strip" id="t5s" style="left:96px;top:904px">Each laptop builds its part.</div></div>
+      <div class="clip" id="t6" data-start="13.11" data-duration="2.18" data-track-index="10"><div class="strip" id="t6s" style="left:96px;top:904px">Ben drops out. The work moves on.</div></div>
+    </section>
+
+    <!-- 6. Fifteen laptops, 15.29 to 17.47 -->
+    <section class="scene" id="sc6">
+      <div class="cam" id="cam6"><video id="v6" class="clip" src="assets/video/crowd.mp4" muted playsinline data-start="15.29" data-duration="2.18" data-track-index="1" width="2560" height="1440" ></video></div>
+      <div class="clip" id="t7" data-start="15.29" data-duration="2.18" data-track-index="11">
+        <div class="strip side" id="t7s" style="top:300px;padding:34px 40px 44px">
+          <p class="small" style="color:#16211e">Up to</p>
+          <h1 style="font-size:260px;line-height:.86;margin-left:-10px">15</h1>
+          <p class="small" style="margin-top:22px;color:#16211e">laptops in one team</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. The phone, 17.47 to 20.19 -->
+    <section class="scene" id="sc7">
+      <div class="clip" id="t8" data-start="17.47" data-duration="2.72" data-track-index="12"><h1 class="head" id="t8h" style="left:130px;top:410px;width:860px;text-align:left;font-size:150px">Steer it from your phone.</h1></div>
+      <div id="phonewrap">
+        <div class="clip" id="phone" data-start="17.47" data-duration="2.72" data-track-index="13"></div>
+        <div id="screen" style="left:1186px;top:76px"><video id="v7" class="clip" src="assets/video/phone.mp4" muted playsinline data-start="17.47" data-duration="2.72" data-track-index="1" width="428" height="928" ></video><div class="clip" id="tap" data-start="18.6" data-duration="1" data-track-index="14"><i id="tapi"></i></div></div>
+      </div>
+    </section>
+
+    <!-- 8. It fits, 20.19 to 22.37 -->
+    <section class="scene clip" id="sc8" data-start="20.19" data-duration="2.6" data-track-index="15">
+      <div class="glow" id="glow8"></div>
+      <div id="s8">
+        <div class="sheet s-asha" id="z-asha"><div class="tab" style="background:#2f6fe0;color:#ffffff">Asha's laptop</div><div class="code"><span class="fn">addToCart</span>(itemId, qty)</div></div>
+        <div class="sheet s-ben" id="z-ben"><div class="tab" style="background:#f08a2c;color:#16211e">Ben's laptop</div><div class="code"><span class="fn">addToCart</span>(itemId, qty)</div></div>
+        <div class="sheet s-chen" id="z-chen"><div class="tab" style="background:#c93a7c;color:#ffffff">Chen's laptop</div><div class="code"><span class="fn">addToCart</span>(itemId, qty)</div></div>
+        <div class="sheet s-dia" id="z-dia"><div class="tab" style="background:#7d4fd1;color:#ffffff">Dia's laptop</div><div class="code"><span class="fn">addToCart</span>(itemId, qty)</div></div>
+      </div>
+      <h1 class="head" id="h8a" style="top:456px">Everybody builds.</h1>
+      <h1 class="head" id="h8b" style="top:776px">It fits.</h1>
+    </section>
+
+    <!-- 9. End card, 22.37 to 25 -->
+    <section class="scene clip" id="sc9" data-start="22.37" data-duration="2.63" data-track-index="16">
+      <div class="end" id="end"></div>
+      <div id="card">
+        <img id="icon" src="assets/icon.png" alt="" style="position:absolute;left:196px;top:270px;width:440px;height:440px">
+        <h1 id="name" style="position:absolute;left:690px;top:286px;font-size:190px">Forge Crew</h1>
+        <p id="terms" style="position:absolute;left:700px;top:504px;font:600 54px Instrument,sans-serif">Free and open source. No API keys.</p>
+        <p id="url" style="position:absolute;left:700px;top:606px;padding:18px 30px 20px;background:#f4c430;border-radius:12px;font:600 40px Martian,monospace;letter-spacing:-.06em">github.com/ChiragDawra/Forge</p>
+      </div>
+      <p id="credit" style="position:absolute;left:0;width:1920px;top:964px;text-align:center;font:500 28px Instrument,sans-serif;color:#56655f">Music: Happy Beats / Business Moves Vol. 12 by Sascha Ende (ende.app), CC BY 4.0, trimmed</p>
+    </section>
+
+    <audio id="bed" src="assets/music/bed.mp3" data-start="0" data-duration="25" data-track-index="19" data-volume="0.36" data-fade-out="1.6"></audio>
+    <audio id="fx0" src="assets/sfx/card-place-1.ogg" data-start="0.1" data-duration="0.68" data-track-index="20" data-volume="0.5"></audio>
+    <audio id="fx1" src="assets/sfx/card-place-2.ogg" data-start="0.56" data-duration="0.45" data-track-index="21" data-volume="0.5"></audio>
+    <audio id="fx2" src="assets/sfx/card-place-3.ogg" data-start="1.09" data-duration="0.88" data-track-index="22" data-volume="0.5"></audio>
+    <audio id="fx3" src="assets/sfx/card-place-4.ogg" data-start="1.64" data-duration="0.6" data-track-index="23" data-volume="0.5"></audio>
+    <audio id="fx4" src="assets/sfx/card-shove-1.ogg" data-start="2.19" data-duration="0.76" data-track-index="24" data-volume="0.6"></audio>
+    <audio id="fx5" src="assets/sfx/impactSoft_heavy_003.ogg" data-start="2.19" data-duration="0.54" data-track-index="25" data-volume="0.45"></audio>
+    <audio id="fx6" src="assets/sfx/card-fan-2.ogg" data-start="3.0" data-duration="1.3" data-track-index="26" data-volume="0.45"></audio>
+    <audio id="fx7" src="assets/sfx/impactSoft_medium_001.ogg" data-start="3.82" data-duration="0.18" data-track-index="27" data-volume="0.4"></audio>
+    <audio id="fx8" src="assets/sfx/keypress-003.wav" data-start="6.78" data-duration="0.25" data-track-index="28" data-volume="0.32"></audio>
+    <audio id="fx9" src="assets/sfx/keypress-007.wav" data-start="6.93" data-duration="0.25" data-track-index="29" data-volume="0.32"></audio>
+    <audio id="fx10" src="assets/sfx/keypress-011.wav" data-start="7.07" data-duration="0.25" data-track-index="30" data-volume="0.32"></audio>
+    <audio id="fx11" src="assets/sfx/keypress-014.wav" data-start="7.22" data-duration="0.25" data-track-index="31" data-volume="0.32"></audio>
+    <audio id="fx12" src="assets/sfx/keypress-018.wav" data-start="7.36" data-duration="0.25" data-track-index="32" data-volume="0.32"></audio>
+    <audio id="fx13" src="assets/sfx/keypress-022.wav" data-start="7.51" data-duration="0.25" data-track-index="33" data-volume="0.32"></audio>
+    <audio id="fx14" src="assets/sfx/keypress-026.wav" data-start="7.65" data-duration="0.25" data-track-index="34" data-volume="0.32"></audio>
+    <audio id="fx15" src="assets/sfx/keypress-030.wav" data-start="7.8" data-duration="0.25" data-track-index="35" data-volume="0.32"></audio>
+    <audio id="fx16" src="assets/sfx/mouseclick1.ogg" data-start="8.51" data-duration="0.05" data-track-index="36" data-volume="0.6"></audio>
+    <audio id="fx17" src="assets/sfx/card-slide-1.ogg" data-start="9.24" data-duration="0.6" data-track-index="37" data-volume="0.5"></audio>
+    <audio id="fx18" src="assets/sfx/click2.ogg" data-start="10.69" data-duration="0.05" data-track-index="38" data-volume="0.6"></audio>
+    <audio id="fx19" src="assets/sfx/impactSoft_heavy_001.ogg" data-start="13.11" data-duration="0.57" data-track-index="39" data-volume="0.7"></audio>
+    <audio id="fx20" src="assets/sfx/impactSoft_medium_004.ogg" data-start="15.29" data-duration="0.14" data-track-index="40" data-volume="0.4"></audio>
+    <audio id="fx21" src="assets/sfx/card-slide-1.ogg" data-start="17.47" data-duration="0.6" data-track-index="41" data-volume="0.45"></audio>
+    <audio id="fx22" src="assets/sfx/mouseclick1.ogg" data-start="19.1" data-duration="0.05" data-track-index="42" data-volume="0.6"></audio>
+    <audio id="fx23" src="assets/sfx/card-place-1.ogg" data-start="20.24" data-duration="0.68" data-track-index="43" data-volume="0.4"></audio>
+    <audio id="fx24" src="assets/sfx/card-place-4.ogg" data-start="21.24" data-duration="0.6" data-track-index="44" data-volume="0.5"></audio>
+    <audio id="fx25" src="assets/sfx/impactBell_heavy_003.ogg" data-start="21.28" data-duration="0.65" data-track-index="45" data-volume="0.32"></audio>
+    <audio id="fx26" src="assets/sfx/card-shove-1.ogg" data-start="22.3" data-duration="0.76" data-track-index="46" data-volume="0.35"></audio>
+</div>
+<script>
+window.__timelines = window.__timelines || {};
+const tl = gsap.timeline({ paused: true });
+const LAND = { duration: 0.42, ease: "expo.out" };
+// Puts point (x, y) of the app window, 1280 by 720, at (px, py) of the picture.
+const cam = (x, y, s, px = 960, py = 540) => ({ scale: s / 2, x: px - x * s, y: py - y * s });
+const strip = (id, at, from = { y: 90 }) => tl.fromTo(id, { opacity: 0, ...from }, { opacity: 1, x: 0, y: 0, ...LAND }, at);
+
+// 1. One sheet on each beat, each a little crooked. // beat-grid
+const spots = { asha: [-3, -260, -180], ben: [2.4, 260, -180], chen: [2, -260, 180], dia: [-2.6, 260, 180] };
+[["asha", 0], ["ben", 0.5], ["chen", 1.03], ["dia", 1.58]].forEach(([k, at]) => {
+  const [r, x, y] = spots[k];
+  tl.fromTo("#a-" + k, { x, y, rotation: r * 4, scale: 1.25, opacity: k === "asha" ? 1 : 0 }, { x: 0, y: 0, rotation: r, scale: 1, opacity: 1, duration: 0.36, ease: "expo.out" }, at);
+});
+tl.fromTo("#h1a", { scale: 0.95 }, { scale: 1, duration: 0.3, ease: "expo.out" }, 0);
+// beat-locked: the names do not match, everything jumps apart at 2.19
+tl.set("#h1a", { opacity: 0 }, 2.19);
+tl.fromTo("#h1b", { opacity: 0, scale: 1.16 }, { opacity: 1, scale: 1, duration: 0.34, ease: "expo.out" }, 2.19);
+const jump = { asha: [-46, -34, -8], ben: [44, -30, 7], chen: [-40, 34, 7], dia: [46, 36, -8] };
+Object.entries(jump).forEach(([k, [x, y, r]]) => {
+  tl.to("#a-" + k, { x, y, rotation: r, duration: 0.34, ease: "back.out(2.2)" }, 2.19);
+  tl.fromTo("#a-" + k + " .wave", { scaleX: 0 }, { scaleX: 1, duration: 0.22, ease: "power3.out" }, 2.24);
+  tl.to("#a-" + k, { x: x * 26, y: y * 20, rotation: r * 4, duration: 0.3, ease: "power3.in" }, 2.98);
+});
+tl.to("#h1b", { scale: 0.86, opacity: 0, duration: 0.2, ease: "power2.in" }, 3.07);
+
+// 2. Where the sheets were, the laptops stand.
+tl.fromTo("#cam2", cam(462, 320, 2.5), { ...cam(462, 330, 1.46, 668, 540), duration: 0.9, ease: "expo.out" }, 3.27);
+tl.to("#cam2", { ...cam(462, 330, 1.49, 672, 540), duration: 2.4, ease: "none" }, 4.17);
+strip("#t2s", 3.6, { x: 420 });
+tl.fromTo("#t2p", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.36, ease: "expo.out" }, 4.3);
+
+// 3. The goal field, close enough to read.
+tl.fromTo("#cam3", cam(464, 560, 1.75, 960, 740), { ...cam(464, 646, 2.16, 960, 850), duration: 0.7, ease: "expo.out" }, 6.56);
+strip("#t3s", 6.62, { y: -110 });
+
+// 4. The plan. The contract line is pulled out of it.
+tl.fromTo("#cam4", cam(640, 360, 1.42), { ...cam(640, 360, 1.56), duration: 0.6, ease: "expo.out" }, 8.74);
+tl.fromTo("#t4s", { opacity: 0, scale: 0.42, x: -180, y: -190 }, { opacity: 1, scale: 1, x: 0, y: 0, duration: 0.42, ease: "expo.out" }, 9.02);
+tl.fromTo("#t4m", { scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: "power3.out" }, 9.29);
+
+// 5. Everybody works, then Ben's lid falls shut.
+tl.fromTo("#cam5", cam(462, 320, 2.3, 950, 440), { ...cam(462, 318, 2.0, 922, 440), duration: 2.1, ease: "sine.out" }, 10.93);
+strip("#t5s", 11.0);
+tl.to("#cam5", { ...cam(772, 428, 2.9, 1060, 500), duration: 0.42, ease: "expo.out" }, 13.0); // beat-locked: lid at 13.11
+tl.to("#cam5", { ...cam(462, 318, 2.0, 922, 440), duration: 0.7, ease: "power3.inOut" }, 14.1);
+tl.fromTo("#t6s", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.3, ease: "expo.out" }, 13.13);
+
+// 6. Pull back: the same table with fifteen laptops.
+tl.fromTo("#cam6", cam(462, 345, 3.0), { ...cam(466, 340, 1.5, 684, 540), duration: 0.8, ease: "expo.out" }, 15.29);
+tl.to("#cam6", { ...cam(466, 340, 1.46, 668, 540), duration: 1.4, ease: "none" }, 16.09);
+strip("#t7s", 15.5, { x: 420 });
+
+// 7. The phone slides in from below, one tap.
+tl.fromTo("#phonewrap", { y: 1100, rotation: 7, transformOrigin: "1340px 1080px" }, { y: 0, rotation: 0, duration: 0.55, ease: "expo.out" }, 17.47);
+tl.fromTo("#t8h", { x: -160, opacity: 0 }, { x: 0, opacity: 1, ...LAND }, 17.55);
+tl.fromTo("#tapi", { scale: 1.5, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "power2.out" }, 18.62);
+tl.to("#tapi", { scale: 0.72, duration: 0.1, ease: "power2.in" }, 19.0); // beat-locked: pressed at 19.10
+tl.to("#tapi", { scale: 1.7, opacity: 0, duration: 0.4, ease: "power2.out" }, 19.12);
+
+// 8. The first scene again, but all four sheets say the same.
+Object.entries(spots).forEach(([k, [r, x, y]], i) => {
+  tl.fromTo("#z-" + k, { x: x * 2.4, y: y * 2.4, rotation: r * 3, opacity: 1 }, { x: 0, y: 0, rotation: 0, duration: 0.42, ease: "expo.out" }, 20.19 + i * 0.05);
+});
+tl.fromTo("#h8a", { scale: 0.92, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "expo.out" }, 20.26);
+tl.to("#h8a", { opacity: 0, scale: 0.94, duration: 0.1, ease: "power2.in" }, 21.1);
+const fit = { asha: [150, 156], ben: [-150, 156], chen: [150, -244], dia: [-150, -244] };
+Object.entries(fit).forEach(([k, [x, y]]) => tl.to("#z-" + k, { x, y, duration: 0.2, ease: "power4.in" }, 21.08)); // beat-locked: closed at 21.28
+tl.fromTo("#h8b", { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 0.34, ease: "expo.out" }, 21.28);
+
+// 9. The joined sheet becomes the last page.
+tl.fromTo("#end", { clipPath: "inset(260px 260px 348px 260px round 14px)" }, { clipPath: "inset(0px 0px 0px 0px round 0px)", duration: 0.36, ease: "expo.out" }, 22.37);
+tl.fromTo("#icon", { scale: 0.5, y: 60, opacity: 0 }, { scale: 1, y: 0, opacity: 1, duration: 0.44, ease: "back.out(1.6)" }, 22.45);
+tl.fromTo("#name", { x: 90, opacity: 0 }, { x: 0, opacity: 1, ...LAND }, 22.5);
+tl.fromTo("#terms", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.36, ease: "expo.out" }, 22.66);
+tl.fromTo("#url", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.36, ease: "expo.out" }, 22.8);
+tl.fromTo("#credit", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 22.9);
+
+// The light on the mat follows the low notes of the music, one value for each frame.
+const LOW = [0.37,0.5,0.5,0.52,0.45,0.38,0.33,0.28,0.24,0.21,0.18,0.16,0.13,0.11,0.1,0.08,0.09,0.08,0.07,0.06,0.05,0.04,0.04,0.03,0.05,0.2,0.17,0.15,0.14,0.12,0.1,0.09,0.08,0.07,0.06,0.05,0.04,0.08,0.07,0.07,0.06,0.05,0.05,0.04,0.03,0.15,0.13,0.13,0.12,0.14,0.12,0.12,0.12,0.12,0.11,0.1,0.09,0.08,0.09,0.08,0.08,0.07,0.06,0.05,0.06,0.2,0.18,0.16,0.15,0.2,0.23,0.2,0.17,0.19,0.16,0.14,0.12,0.1,0.1,0.09,0.08,0.11,0.11,0.1,0.08,0.07,0.06,0.05,0.05,0.04,0.39,0.47,0.43,0.37,0.32,0.28,0.24,0.2,0.18,0.15,0.13,0.11,0.12,0.16,0.16,0.14,0.12,0.1,0.09,0.08,0.21,0.28,0.24,0.21,0.18,0.15,0.13,0.11,0.1,0.1,0.11,0.1,0.08,0.1,0.09,0.08,0.07,0.07,0.06,0.06,0.06,0.38,0.51,0.56,0.49,0.42,0.36,0.31,0.27,0.23,0.2,0.17,0.15,0.12,0.11,0.09,0.08,0.09,0.08,0.07,0.06,0.05,0.04,0.04,0.03,0.09,0.19,0.16,0.14,0.14,0.12,0.11,0.09,0.08,0.07,0.06,0.05,0.04,0.08,0.07,0.06,0.06,0.05,0.04,0.04,0.03,0.16,0.14,0.13,0.13,0.13,0.12,0.11,0.11,0.11,0.11,0.1,0.08,0.1,0.09,0.08,0.07,0.07,0.06,0.05,0.06,0.22,0.19,0.16,0.14,0.21,0.23,0.19,0.18,0.19,0.17,0.14,0.12,0.11,0.1,0.09,0.08,0.14,0.12,0.1,0.09,0.07,0.06,0.06,0.05,0.04,0.41,0.46,0.44,0.38,0.32,0.28,0.24,0.21,0.18,0.15,0.13,0.11,0.13,0.15,0.15,0.13,0.11,0.1,0.08,0.07,0.23,0.3,0.26,0.22,0.19,0.16,0.14,0.12,0.1,0.11,0.11,0.09,0.08,0.1,0.09,0.08,0.07,0.07,0.06,0.06,0.23,1,0.92,0.79,0.68,0.59,0.5,0.43,0.37,0.34,0.34,0.33,0.35,0.39,0.35,0.36,0.36,0.81,0.88,0.76,0.65,0.56,0.48,0.42,0.36,0.34,0.34,0.32,0.31,0.33,0.33,0.3,0.31,0.63,1,0.86,0.74,0.64,0.55,0.47,0.4,0.37,0.32,0.33,0.35,0.34,0.38,0.33,0.33,0.33,0.82,0.89,0.76,0.65,0.56,0.48,0.42,0.36,0.31,0.29,0.41,0.41,0.4,0.41,0.42,0.36,0.79,1,0.86,0.74,0.64,0.55,0.47,0.4,0.36,0.31,0.34,0.32,0.29,0.31,0.31,0.3,0.46,0.83,0.81,0.7,0.6,0.52,0.44,0.38,0.33,0.52,0.52,0.53,0.45,0.4,0.36,0.36,0.37,0.89,1,0.86,0.74,0.64,0.55,0.47,0.4,0.36,0.37,0.37,0.36,0.38,0.4,0.38,0.36,0.67,0.93,0.8,0.69,0.59,0.51,0.44,0.38,0.32,0.31,0.33,0.35,0.33,0.35,0.34,0.33,0.42,0.95,0.9,0.78,0.67,0.57,0.49,0.42,0.37,0.36,0.32,0.34,0.38,0.36,0.37,0.37,0.33,0.81,0.94,0.8,0.69,0.6,0.51,0.44,0.38,0.33,0.35,0.32,0.33,0.32,0.32,0.31,0.31,0.73,1,0.86,0.74,0.64,0.55,0.47,0.4,0.35,0.31,0.32,0.29,0.33,0.33,0.32,0.33,0.38,0.85,0.89,0.77,0.66,0.57,0.49,0.42,0.36,0.32,0.32,0.38,0.44,0.38,0.43,0.53,0.46,0.84,1,0.86,0.74,0.64,0.55,0.47,0.4,0.4,0.35,0.34,0.33,0.31,0.31,0.31,0.32,0.55,0.97,0.84,0.72,0.62,0.53,0.46,0.39,0.34,0.6,0.63,0.59,0.52,0.45,0.4,0.37,0.36,1,0.91,0.79,0.68,0.58,0.5,0.43,0.43,0.45,0.39,0.38,0.34,0.47,0.48,0.41,0.36,0.5,0.51,0.46,0.48,0.45,0.39,0.33,0.29,0.25,0.21,0.18,0.16,0.17,0.16,0.17,0.16,0.44,1,1.0,0.86,0.74,0.68,0.67,0.57,0.49,0.42,0.36,0.31,0.27,0.23,0.2,0.17,0.15,1,1,0.86,0.74,0.64,0.55,0.47,0.4,0.35,0.3,0.26,0.22,0.19,0.16,0.14,0.12,0.78,1,0.86,0.74,0.64,0.55,0.47,0.4,0.35,0.51,0.48,0.5,0.48,0.48,0.49,0.53,0.59,1,0.92,0.79,0.68,0.58,0.5,0.43,0.43,0.63,0.66,0.7,0.6,0.52,0.56,0.51,0.53,0.93,1,0.86,0.74,0.64,0.55,0.53,0.54,0.52,0.44,0.38,0.33,0.28,0.24,0.21,0.18,0.94,1,0.92,0.79,0.68,0.59,0.5,0.43,0.37,0.72,0.75,0.65,0.64,0.64,0.63,0.65,0.57,1,1,0.86,0.74,0.64,0.55,0.47,0.4,0.65,0.56,0.61,0.53,0.61,0.59,0.6,0.66,0.92,0.97,0.83,0.72,0.62,0.53,0.56,0.55,0.56,0.6,0.66,0.64,0.58,0.57,0.62,0.66,0.65,1,0.91,0.78,0.67,0.58,0.56,0.57,0.57,0.49,0.42,0.37,0.31,0.27,0.23,0.2,0.17,1,1,0.86,0.74,0.64,0.55,0.47,0.4,0.35,0.3,0.26,0.22,0.19,0.16,0.14,0.12,0.91,1,0.86,0.74,0.64,0.55,0.47,0.4,0.35,0.6,0.53,0.56,0.51,0.48,0.48,0.5,0.7,1,0.86,0.74,0.64,0.55,0.47,0.4,0.43,0.6,0.64,0.62,0.6,0.55,0.56,0.57,0.55,0.98,1,0.86,0.74,0.64,0.55,0.52,0.5,0.44,0.38,0.33,0.28,0.24,0.21,0.18,0.15,0.83,1,0.86,0.74,0.64,0.55,0.47,0.4,0.35,0.75,0.65,0.64,0.56,0.66];
+const beat = { f: 0 };
+const glow = [document.getElementById("glow1"), document.getElementById("glow8")];
+tl.fromTo(beat, { f: 0 }, { f: 749, duration: 24.99, ease: "none", onUpdate() { const v = String(0.12 + 0.5 * LOW[Math.round(beat.f)]); glow.forEach((g) => (g.style.opacity = v)); } }, 0);
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

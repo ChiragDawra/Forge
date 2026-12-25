@@ -1,0 +1,8 @@
+At a hackathon everybody vibe codes and nothing fits together.
+
+So I built Forge Crew. One AI plans, and every teammate's laptop builds its part with the AI coding tools that person already has. If a laptop drops out, the others take over its work. You can steer it from your phone.
+
+Free and open source. No API keys.
+https://github.com/ChiragDawra/Forge
+
+Music: Happy Beats / Business Moves Vol. 12 by Sascha Ende (ende.app), CC BY 4.0, trimmed.
