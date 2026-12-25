@@ -120,17 +120,18 @@ describe('the main laptop disappears', () => {
   });
 
   it('does not take over from a main laptop that is alive but out of reach', async () => {
-    const { asha, ben, cleo } = await three();
+    // The main laptop needs a few git commands to answer. In the app it has 22 seconds.
+    const { asha, ben, cleo } = await three({ challengeMs: 8000 });
     // Ben's network blocks the relay, but git still works.
     (ben.agent.link as any).connect = () => Promise.reject(new Error('blocked'));
     (ben.agent.link as any).ws.terminate();
-    await waitFor(() => ben.status.link === 'unreachable', 10_000);
+    await waitFor(() => ben.status.link === 'unreachable', 50_000);
     await new Promise((r) => setTimeout(r, 1500));
     expect(ben.hub).toBeUndefined();
     expect(asha.hub).toBeDefined();
     expect(cleo.agent.connected).toBe(true);
     expect(ben.status.text).toMatch(/same Wi-Fi/);
-  });
+  }, 90_000);
 
   it('waits when it has no internet itself, instead of guessing', async () => {
     const { asha, ben } = await three();
