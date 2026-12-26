@@ -220,7 +220,7 @@ Choose a password here, at least 8 characters, and scan the code with your phone
 - **Stay signed in** keeps a key on the phone, not the password. Up to 5 phones per person; you see them here and can sign them out. A new password signs all of them out.
 - After 5 wrong passwords that person's sign-in is locked for a minute.
 
-The code holds the passcode of the team, so do not post pictures of it. When the internet address changes, scan the new code, unless you have a [website or a meeting server of your own](SHARING.md#5-your-phone).
+The code holds the passcode of the team, so do not post pictures of it. When the team is online, the code leads to the [website of this project](SHARING.md#5-your-phone), whose address stays the same. If a phone does not find the team after its address changed, scan the new code.
 
 ## 7. When something goes wrong
 
@@ -301,6 +301,7 @@ These parts are written, and partly tested in pieces, but nobody has used them f
 - A physical phone. The page was used in a phone-sized browser window, on this computer and through a real internet address.
 - Windows and Linux by hand. On GitHub's computers the installers were installed and the app then ran with practice agents: Windows, Ubuntu, AppImage, and Macs with Apple and Intel chips. The questions a system asks at the first start were not seen there.
 - Gemini CLI. Codex and Antigravity ran real single tasks, not in a team.
-- A website of your own, the meeting server on Cloudflare, and the Docker image. The Cloudflare one passed its tests on a local copy of their system.
+- Signing in on the website. It is online and reaches a team over the internet, but nobody has typed a password there yet.
+- The meeting server on Cloudflare, and the Docker image. The Cloudflare one passed its tests on a local copy of their system.
 
 Try your setup the day before a hackathon: all laptops, one small goal, and close one lid. All results are in the [build and test plan](docs/08-BUILD-AND-TEST-PLAN.md).

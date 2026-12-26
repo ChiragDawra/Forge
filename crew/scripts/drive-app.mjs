@@ -7,7 +7,7 @@
 //   npm run smoke -- --size 1000x700          in a small window, where some buttons move into "More"
 //   npm run smoke -- --online                 also through a real Cloudflare tunnel (needs cloudflared)
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -246,9 +246,19 @@ async function phonePage(a) {
     const pub = await a.js(`return (await window.crew.current()).view.state.relay`);
     check(pub.startsWith('wss:'), `the team is at ${pub}`);
     check((await (await fetch(pub.replace('wss', 'https'))).text()) === html, 'the public address does not serve the phone page');
+    // The link next to the code is the same as the one in the code.
+    const link = new URL(await a.js(`return await new Promise((done, no) => {
+      navigator.clipboard.writeText = async (t) => done(t);
+      [...document.querySelectorAll('dialog[open] button')].find((x) => x.innerText.includes('Copy the link'))?.click();
+      setTimeout(() => no(new Error('the link was not copied')), 5000);
+    });`));
+    const site = readFileSync(join(root, 'src/core/phone.ts'), 'utf8').match(/WEBSITE: string = '([^']*)'/)[1];
+    check(link.origin === (site || new URL(pub.replace('wss', 'https')).origin), `the code leads to ${link.origin}`);
+    if (site) check(new URLSearchParams(link.hash.slice(1)).get('relay') === pub, 'the link to the website does not say where the team is');
+    check((await (await fetch(link.origin)).text()).includes('<title>Forge Crew</title>'), `there is no phone page at ${link.origin}`);
     await sleep(300);
     await a.shot('10-phone-online');
-    say(`the page is on the internet: ${pub}`);
+    say(`the page is on the internet: ${pub}, and the code leads to ${link.origin}`);
   }
   await a.press('Close');
 }

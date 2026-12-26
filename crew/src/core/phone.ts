@@ -47,12 +47,13 @@ export function relayOf(address: string, secure = true): string {
 }
 
 /**
- * Your own website with this page (see vercel.json and SHARING.md), or ''. Its address never changes. Teams that are online use
+ * The website with this page (see vercel.json and SHARING.md), or ''. Its address never changes. Teams that are online use
  * it, so a phone stays signed in when the team gets a new address. A plain ws:// address in the local
  * network cannot be reached from an https website; there the main laptop serves the page itself.
- * Only write an address here that is yours: the links to it hold the passcode of the team.
+ * Only write an address here that is yours: the links to it hold the passcode of the team. If you build your own
+ * version of the app, put your own address here, or ''.
  */
-export const WEBSITE: string = '';
+export const WEBSITE: string = 'https://forge-ebon-eta.vercel.app';
 
 /** Everything after # stays in the browser: it is never sent to a server and never logged there. */
 export function phoneUrl(l: PhoneLink, site = ''): string {

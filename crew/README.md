@@ -64,7 +64,7 @@ Installers are not signed, so macOS and Windows ask once whether to open them.
 | Go online, phone page | through a real Cloudflare tunnel, in a phone-sized browser window. Not yet on a real phone |
 | Installers of 0.1.0 | installed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51827896970), then a run with practice agents: Mac with Apple and Intel chip, Windows, Ubuntu 24.04 and 26.04, AppImage |
 | Windows, Linux, Mac | tests and a run of the real app with practice agents passed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51826080326). Nobody has used it by hand on Windows or Linux yet |
-| Own website | settings for Vercel are in `vercel.json`; its install and build steps were run in a clean copy, not on Vercel itself |
+| [Website for phones](https://forge-ebon-eta.vercel.app) | runs on Vercel, the same files as a build here, and it reached a meeting point over the internet. Nobody has signed in there yet |
 | Relay on Cloudflare, Docker image | not deployed yet; page and relay were checked locally |
 | Two physical laptops | not tried yet |
 

@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import type { Profile } from '../src/core/connectors.js';
 import { phoneAccess } from '../src/core/identity.js';
-import { PAGE_HEADERS, pageOf, phoneText, phoneUrl, readPhoneUrl, relayOf } from '../src/core/phone.js';
+import { PAGE_HEADERS, pageOf, phoneText, phoneUrl, readPhoneUrl, relayOf, WEBSITE } from '../src/core/phone.js';
 import { deriveKeys, newId, newPasscode, newTeamCode, open as openOnLaptop, seal as sealOnLaptop } from '../src/core/protocol.js';
 import { startRelay } from '../src/core/relay.js';
 import type { AppEvent, Boot, TeamView } from '../src/desktop/api.js';
@@ -149,6 +149,14 @@ describe('the page itself', () => {
     for (const bad of ['/secret.env', '/../package.json', '/%2e%2e/package.json', '/assets/', '/assets/../secret.env']) expect((await fetch(at + bad)).status, bad).toBe(404);
     expect((await fetch(at, { method: 'POST', body: 'x' })).status).toBe(405);
     expect(await (await fetch(`${at}/relay`)).text()).toBe('forge-crew relay ok\n');
+  });
+
+  it('sends phones of online teams to an encrypted website, or to none', () => {
+    if (WEBSITE) expect(WEBSITE).toMatch(/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/);
+    const url = phoneUrl({ relay: 'wss://a-b.trycloudflare.com', team: 'ABCD-EFGH', pass: 'four small green words', who: 'Asha' }, WEBSITE);
+    expect(new URL(url).origin).toBe(WEBSITE || 'https://a-b.trycloudflare.com');
+    expect(new URL(url).search).toBe(''); // the passcode stays behind the #
+    expect(readPhoneUrl(new URL(url).hash)).toMatchObject({ team: 'ABCD-EFGH', pass: 'four small green words', who: 'Asha' });
   });
 
   it('has the same strict policy on a website of your own', () => {

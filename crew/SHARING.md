@@ -12,13 +12,13 @@ Nobody needs an account for Forge Crew. There is no server of yours that has to 
 
 ## 1. Make a download page
 
-The workflow in `.github/workflows/crew.yml` builds the installers for all three systems on GitHub's computers and puts them into a draft release. Version 0.1.0 was made this way. Install the files of a draft once before you publish it: for 0.1.0 this found that the app did not start on new Ubuntu versions, although all tests had passed.
+The workflow in `.github/workflows/crew.yml` builds the installers for all three systems on GitHub's computers and puts them into a draft release. Versions 0.1.0 and 0.1.1 were made this way. Install the files of a draft once before you publish it: for 0.1.0 this found that the app did not start on new Ubuntu versions, although all tests had passed.
 
 1. Commit and push the project.
 2. Set a tag that starts with `crew-v`. The number should be the `version` in `crew/package.json`:
 
 ```bash
-git tag crew-v0.1.0 && git push origin crew-v0.1.0
+git tag crew-v0.1.1 && git push origin crew-v0.1.1
 ```
 
 3. Open the repository on GitHub, then **Actions**. Wait until the run is green.
@@ -96,24 +96,23 @@ You can then give goals, review and start plans, allow tasks, answer questions, 
 
 Every member can do the same for their own laptop. Your laptop has to be on, with the app open.
 
-**A website of your own (optional).** Without it, the page comes from the main laptop, and its internet address changes each time you go online. A website has an address that stays. It is free on [Vercel](https://vercel.com), and a phone is enough to set it up:
-
-1. Sign in at vercel.com with GitHub, then **Add New, Project**, and import the repository.
-2. Set **Root Directory** to `crew`. Leave everything else as it is: [vercel.json](vercel.json) holds the rest.
-3. Press **Deploy**. Use the address that Vercel shows under **Domains**. Only that one is public; the others ask for a Vercel sign-in.
-
-Every push to `main` updates the website. The branches named `crew/…`, where teams put their work, are left out.
+**The website.** When the team is online, the code leads to [forge-ebon-eta.vercel.app](https://forge-ebon-eta.vercel.app). Its address stays the same, so a phone can stay signed in even when the team's own address changes. On the same Wi-Fi, the page comes from the main laptop instead.
 
 | On the website | What it needs |
 |---|---|
 | **Watch the demo** | nothing |
 | Sign in to your team | the main laptop is on, the app is open, you pressed "Go online", and you chose a phone password under **Toolbox, Phone** |
 
-The website is just the page. It stores nothing, and the phone talks to your team directly.
+The website is just the page. It stores nothing, and the phone talks to your team directly. The link carries the team's passcode behind a `#`, and browsers do not send that part to the website. You still trust whoever runs a website with the page it shows you.
 
-To make the code in the Phone tab lead to your website, write its address into `WEBSITE` in `src/core/phone.ts` and build the app again. Use only an address that belongs to you: the link carries the team's passcode.
+**A website of your own (optional).** Do this if you build your own version of the app. It is free on [Vercel](https://vercel.com):
 
-The install and build steps were run in a clean copy, but not on Vercel itself yet. The page was tried through a real internet address.
+1. Sign in at vercel.com with GitHub, then **Add New, Project**, and import the repository.
+2. Set **Root Directory** to `crew`. Leave everything else as it is: [vercel.json](vercel.json) holds the rest.
+3. Press **Deploy**. Use the address that Vercel shows under **Domains**. Only that one is public; the others ask for a Vercel sign-in.
+4. Write that address into `WEBSITE` in `src/core/phone.ts` and build the app again. Use only an address that belongs to you.
+
+Every push to `main` updates the website at once, but not the apps people have installed. If a change touches what phones and laptops say to each other, publish a new version of the app with it. The branches named `crew/…`, where teams put their work, are left out.
 
 **A meeting point that stays (optional).** With `npm run deploy` in `relay-worker/` and a free Cloudflare account, the team's address stays the same, and the same address also serves the phone page. See the [guide](GUIDE.md#5-how-the-laptops-reach-each-other).
 

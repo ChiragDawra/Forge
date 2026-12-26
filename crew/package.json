@@ -1,6 +1,6 @@
 {
   "name": "forge-crew",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Forge Crew: one orchestrator plans, and every laptop's own AI coding CLI (Claude Code, Antigravity, Codex or OpenCode) builds its part",
   "type": "module",
   "private": true,

@@ -69,7 +69,7 @@ The workspace file is put back as it was after each run and is never committed.
 | Different networks, dependable | `relay-worker/` on Cloudflare's free plan | none; needs a free account | on Cloudflare's local runtime, never deployed |
 | Own server | `Dockerfile` | the server | no |
 
-All of them also serve the phone page. A website of your own is optional: Vercel builds it from the folder `crew` with the settings in `vercel.json`, for free. It was not deployed yet.
+All of them also serve the phone page. The [website](https://forge-ebon-eta.vercel.app) has it too: Vercel builds it from the folder `crew` with the settings in `vercel.json`, for free.
 
 The relay forwards ciphertext only, so where it runs does not affect the privacy of the content. It does see the team code, member names, a proof of the passcode (not the passcode), addresses and connection times.
 
