@@ -11,7 +11,7 @@ How to set up a team, run a goal, and get out of trouble. How to give the app to
 | Tool | Install | Sign in once |
 |---|---|---|
 | Claude Code | `npm install -g @anthropic-ai/claude-code` | run `claude` (Claude plan) |
-| Codex | `npm install -g @openai/codex` | run `codex` (ChatGPT plan) |
+| Codex | `npm install -g @openai/codex`, or the Codex extension of VS Code (macOS and Linux) | run `codex` (ChatGPT plan) |
 | Antigravity | from <https://antigravity.google> | run `agy` (Google account) |
 | Gemini CLI | `npm install -g @google/gemini-cli` | run `gemini` (Google account) |
 | OpenCode | `npm install -g opencode-ai` | not needed for its free models |

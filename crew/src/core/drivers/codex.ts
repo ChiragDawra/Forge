@@ -1,12 +1,21 @@
 // OpenAI Codex CLI, headless: `codex exec`. It reuses the member's saved sign-in
 // (ChatGPT plan) by default; API-key variables are removed so the plan is used.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { said, thinking, toolActivity } from '../activity.js';
 import { codexMcpArgs } from '../connectors.js';
 import { sortEfforts } from '../providers.js';
 import type { Choices, Driver, RunInput, RunResult } from './types.js';
 import { cap, childEnv, endReason, lastJson, parseLine, runCli, version } from './spawn.js';
+
+/** Folders of the Codex that comes inside its VS Code extension, for people who never installed the CLI. Newest first. */
+export async function codexInVsCode(home: string): Promise<string[]> {
+  const root = join(home, '.vscode/extensions');
+  const list = async (dir: string) => readdir(dir).catch(() => [] as string[]);
+  const versions = (await list(root)).filter((d) => d.startsWith('openai.chatgpt-')).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+  // One folder per system, such as linux-x86_64.
+  return (await Promise.all(versions.map(async (v) => (await list(join(root, v, 'bin'))).map((d) => join(root, v, 'bin', d))))).flat();
+}
 
 export function codexReader(cwd: string, onActivity?: RunInput['onActivity']) {
   const usage = { input: 0, output: 0 };

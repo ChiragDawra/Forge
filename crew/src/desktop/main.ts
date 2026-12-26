@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, powerMo
 import { delimiter, dirname, join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { codexInVsCode } from '../core/drivers/codex.js';
 import { PROVIDER_NAMES } from '../core/providers.js';
 import { METHODS, type AppEvent, type CrewApi } from './api.js';
 import { Session } from './session.js';
@@ -17,7 +18,9 @@ const findLink = (args: string[]) => args.find((a) => a.startsWith('forgecrew://
 /** Apps started from the Dock or a menu get a bare PATH, so ask the login shell for the real one. */
 async function readPath(): Promise<void> {
   if (process.platform === 'win32') return;
-  const usual = ['/opt/homebrew/bin', '/usr/local/bin', join(app.getPath('home'), '.local/bin'), join(app.getPath('home'), '.opencode/bin'), join(app.getPath('home'), '.bun/bin')];
+  const home = app.getPath('home');
+  // shortcut: read once at the start, so after an update of the VS Code extension the app needs a restart.
+  const usual = ['/opt/homebrew/bin', '/usr/local/bin', ...['.local/bin', '.opencode/bin', '.bun/bin', '.gemini/bin'].map((d) => join(home, d)), ...(await codexInVsCode(home))];
   const fromShell = await new Promise<string>((resolve) => {
     execFile(process.env.SHELL || '/bin/sh', ['-ilc', 'printf "__PATH__%s__PATH__" "$PATH"'], { timeout: 5000, env: { ...process.env, DISABLE_AUTO_UPDATE: 'true' } }, (_e, out) => resolve(String(out ?? '').match(/__PATH__(.*?)__PATH__/s)?.[1] ?? ''));
   });

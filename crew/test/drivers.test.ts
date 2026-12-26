@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { claudeMcpArgs, codexMcpArgs, loadProfile, opencodeMcp, saveProfile, validateConnector, writeWorkspaceMcp } from '../src/core/connectors.js';
 import { agyReader, antigravity } from '../src/core/drivers/antigravity.js';
 import { claude, claudeAllowed, claudeReader } from '../src/core/drivers/claude.js';
-import { codex, codexReader } from '../src/core/drivers/codex.js';
+import { codex, codexInVsCode, codexReader } from '../src/core/drivers/codex.js';
 import { custom, splitCommand } from '../src/core/drivers/custom.js';
 import { gemini, geminiReader } from '../src/core/drivers/gemini.js';
 import { isFreeModel, opencode, opencodeConfig, opencodeReader } from '../src/core/drivers/opencode.js';
@@ -51,6 +51,14 @@ const read = (make: (cwd: string, on: (a: Activity) => void) => { line(l: string
   r.line('not json');
   return { r: r as any, seen: seen.map((a) => [a.kind, a.text]) };
 };
+
+it('finds the Codex inside the VS Code extension, newest first', async () => {
+  const home = tmp('home-');
+  expect(await codexInVsCode(home)).toEqual([]);
+  const bin = (v: string) => join(home, '.vscode/extensions', v, 'bin/linux-x86_64');
+  for (const v of ['openai.chatgpt-26.324.1-linux-x64', 'openai.chatgpt-26.1218.5-linux-x64', 'openai.codex-audio-26.1218.5']) mkdirSync(bin(v), { recursive: true });
+  expect(await codexInVsCode(home)).toEqual([bin('openai.chatgpt-26.1218.5-linux-x64'), bin('openai.chatgpt-26.324.1-linux-x64')]);
+});
 
 describe('reading the live output of each CLI', () => {
   it('Claude Code', () => {
