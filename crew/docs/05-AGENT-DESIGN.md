@@ -22,6 +22,8 @@ The Captain can be any provider and model on any laptop, not only the owner's.
 
 It is asked for tasks of 10 to 40 minutes each. How many depends on the workers that are ready: 2 to 8 for up to four workers, 4 to 19 for twelve, never more than 60. The last task should run the project and fix what does not fit. It may own files of earlier tasks because it waits for them.
 
+It is also told to give the hardest tasks to the strongest model and small routine ones to lighter models, judged by model and effort, not by brand. This is a wish: if that worker is busy or resting, the scheduler gives the task to another.
+
 **Checked by code, not trusted:** ids, missing instructions, unknown or looping dependencies, paths outside the repository, overlapping ownership, more than 120 tasks. A broken plan goes back once with the list of problems.
 
 **Forgiven by code:** a wish for a laptop or provider that does not exist is dropped, and hires beyond a laptop's limit are skipped. The scheduler then decides.

@@ -96,6 +96,7 @@ export function planPrompt(o: { goal: string; repoMap: string; roster: string; w
     '',
     'Files in the repository (paths only):',
     o.repoMap || '(empty repository)',
+    'If CLAUDE.md or AGENTS.md is among them, read it first and plan by its rules.',
     ...(o.previous ? ['', 'Your previous plan:', JSON.stringify(o.previous)] : []),
     ...(o.comment ? ['', `The team owner asks for this change to it: ${o.comment}`] : []),
     '',
@@ -106,7 +107,7 @@ export function planPrompt(o: { goal: string; repoMap: string; roster: string; w
     '   - "owns" lists the paths or globs the task may change. Two tasks may own the same file only if one depends on the other. Shared root files such as package.json belong to one early task.',
     '   - Use dependsOn only where a task needs the merged result of another, so that as much as possible runs at the same time.',
     '   - Each prompt must make sense to a worker who sees only the contracts and that prompt.',
-    '   - Spread tasks across laptops and suit them to each provider. Leave assignee, provider and model as "" when it does not matter.',
+    '   - Spread tasks across laptops. Give the hardest tasks (shared foundations, tricky logic, security, the final integration) to the strongest model available, and small routine ones (docs, simple tests, styling) to lighter models. Judge by model and effort, not by brand. Name the provider for both kinds. Leave assignee, provider and model as "" when it does not matter.',
     '   - The last task depends on all others, owns whatever it needs, runs the project, and fixes what does not fit together.',
   ].join('\n');
 }
@@ -261,6 +262,7 @@ export function workerPrompt(task: Task, o: WorkerPromptOptions): string {
     '',
     'Rules:',
     `- You may only create or change these paths: ${task.owns.join(', ')}. Changes anywhere else are thrown away.`,
+    '- If the repository has a CLAUDE.md or AGENTS.md, read it first and follow it.',
     '- Follow the contracts in the brief exactly. If one is wrong, say so instead of changing it.',
     '- Do not run git commands that change anything. Saving, pushing and merging are done for you.',
     '- Do not leave servers running.',

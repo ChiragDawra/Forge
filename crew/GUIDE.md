@@ -178,7 +178,7 @@ Without any settings you get one worker for each AI tool. **New worker** makes y
 | Kind | A starting point: Builder, Frontend, Backend, Tester, Reviewer, Designer, Writer, Researcher, or your own kind. It fills in the rest, and you can change everything |
 | Name | People and other workers write to it by this name |
 | Role | The Captain gives it tasks that fit this word |
-| AI tool, model, effort | For example a tester on a cheap model with low effort |
+| AI tool, model, effort | For example a tester on a cheap model with low effort. The Captain is asked to give the hardest tasks to the strongest model, so set these if you want it to choose well |
 | Your instructions | Added to every task it gets. They stay on your laptop |
 | Commands | Like the laptop, or less. Never more |
 | Skills | All that are switched on, or only some |
