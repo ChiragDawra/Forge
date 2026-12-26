@@ -27,7 +27,7 @@
 - **Keytar service name:** `forge` (matches `KEYTAR_SERVICE` constant in renderer constants)
 - **Key validation:** Whitelist in IPC handler prevents arbitrary keychain writes
 - **No database storage:** Keys never touch SQLite — keychain only
-- **Preload pattern:** `ipcRenderer.invoke` for async request/response (not `send`/`on`)
+- **Preload pattern:** `ipcRenderer.invoke` for async request/response (not `send`/`on`)/
 
 ## Files Changed
 
