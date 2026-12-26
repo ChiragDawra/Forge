@@ -19,7 +19,8 @@ export function claudeArgs(i: RunInput, mcpArgs: string[]): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence'];
   if (i.schema) args.push('--permission-mode', 'dontAsk', '--tools', 'Read,Grep,Glob', '--json-schema', JSON.stringify(i.schema));
   else args.push('--permission-mode', 'acceptEdits');
-  if (!i.ownSetup) args.push('--setting-sources', 'project,local', '--strict-mcp-config');
+  // No settings from the repository either: its hooks and helpers would run commands on this laptop, whatever its person allowed.
+  if (!i.ownSetup) args.push('--setting-sources', '', '--strict-mcp-config');
   if (i.model) args.push('--model', i.model);
   if (i.effort) args.push('--effort', i.effort);
   args.push(...mcpArgs, '--allowedTools', claudeAllowed(i).join(','));

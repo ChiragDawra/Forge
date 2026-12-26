@@ -226,7 +226,7 @@ export class Team extends EventEmitter {
 
   private async startAgent(relay: string, state?: TeamState): Promise<void> {
     const { profile, providers, approve, mcp, usage, taskTimeoutMs, idleMs, saveMs, boxMs, onPhone } = this.o;
-    const a = (this.agent = new Agent({ relay, team: this.saved.team, passcode: this.saved.passcode, workdir: join(this.dir, 'me'), profile, providers, approve, mcp, usage, taskTimeoutMs, idleMs, saveMs, boxMs, onPhone, state, log: this.log }));
+    const a = (this.agent = new Agent({ relay, team: this.saved.team, passcode: this.saved.passcode, workdir: join(this.dir, 'me'), profile, providers, approve, mcp, usage, taskTimeoutMs, idleMs, saveMs, boxMs, onPhone, issued: (id) => !!this.hub?.issued(id), state, log: this.log }));
     a.on('state', (s: TeamState) => {
       this.keep(s);
       this.emit('state', s);

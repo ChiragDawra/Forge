@@ -229,6 +229,8 @@ Limits of this design:
 - Files under `~/.forge-crew/teams` hold the passcode of each team. On macOS and Linux only their user can read them.
 - **A teammate's task is a prompt that runs on your laptop.** That is the main risk of this product. Defences: ask before each task by default, a worktree per task, only file edits plus a list of development commands by default, and no pushes by the app outside `crew/*` branches, except the first `main` of an empty repository. The development commands include `node`, `python` and `npm`, and those can run any program. Treat an allowed task like code from a teammate that you start yourself. Join only teams you trust.
 - Members share the key that encrypts traffic, so all of them can read what the team sends. Orders are tied to the signed-in laptop. The main laptop sees everything and decides what counts. The team is one trust group.
+- Any member can become the main laptop, so each laptop checks what it gets from there: ids and branch names that would lead out of the app's folders or `crew/*` are refused, a Captain call skips the question only if this laptop knows that its person asked for it, and calls from phones count only while phone access is on.
+- Settings for Claude Code and OpenCode in the repository (`.claude/settings.json`, `opencode.json`) are not loaded, because their hooks and helpers run commands without asking. "Load my own plugins and settings" loads them again.
 - The window has no Node access, a strict content policy, and a fixed list of calls into the main process.
 
 ## 9. The phone page
@@ -264,7 +266,7 @@ sequenceDiagram
 - The page is served by the laptops' own relay, by the Cloudflare relay, or by a website. It comes with a strict content policy.
 - When the team's address changes in good order, connected phones are told the new one.
 
-Limits: the main laptop could read what it passes on between a phone and its laptop. The first sign-in needs the person's own laptop connected. In the Wi-Fi the page itself comes over plain `http`.
+Limits: the main laptop could read what it passes on between a phone and its laptop, and while phone access is on it could answer that laptop's questions as if it were the phone. The first sign-in needs the person's own laptop connected. In the Wi-Fi the page itself comes over plain `http`.
 
 ## 10. Size
 

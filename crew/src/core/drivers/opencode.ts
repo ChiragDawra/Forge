@@ -78,7 +78,8 @@ export const opencode: Driver = {
     if (i.effort) args.push('--variant', i.effort);
     const reader = opencodeReader(i.cwd, i.onActivity);
     // Its keys are kept: a free OpenRouter key is how some people use it.
-    const env = childEnv(false, { OPENCODE_CONFIG_CONTENT: JSON.stringify(opencodeConfig(i)) });
+    // A config in the repository could start commands on this laptop, so it is left out.
+    const env = childEnv(false, { OPENCODE_CONFIG_CONTENT: JSON.stringify(opencodeConfig(i)), ...(i.ownSetup ? {} : { OPENCODE_DISABLE_PROJECT_CONFIG: '1' }) });
     // The message comes from stdin, so long prompts are safe on Windows.
     const r = await runCli('opencode', args, { cwd: i.cwd, env, stdin: i.schema ? jsonOnly(i.prompt, i.schema) : i.prompt, signal: i.signal, timeoutMs: i.timeoutMs, idleMs: i.idleMs, onLine: reader.line });
     const s = reader.state();

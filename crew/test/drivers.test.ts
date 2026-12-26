@@ -105,6 +105,13 @@ describe.skipIf(isWin)('starting each CLI', () => {
     expect(claudeAllowed({ commands: 'none' }).join()).not.toMatch(/Bash/);
     expect(claudeAllowed({ commands: 'all' })).toContain('Bash');
   });
+  it('leaves out settings in the repository, which could run commands', async () => {
+    const c = await withFake(claude, CLAUDE);
+    expect(c.args[c.args.indexOf('--setting-sources') + 1]).toBe('');
+    expect((await withFake(opencode, OPENCODE)).env.OPENCODE_DISABLE_PROJECT_CONFIG).toBe('1');
+    expect((await withFake(claude, CLAUDE, { ownSetup: true })).args).not.toContain('--setting-sources');
+    expect((await withFake(opencode, OPENCODE, { ownSetup: true })).env.OPENCODE_DISABLE_PROJECT_CONFIG).toBeUndefined();
+  });
   it('Codex: its own sandbox, prompt on stdin, last message from the file', async () => {
     const f = await withFake(codex, CODEX);
     expect(f.result).toMatchObject({ ok: true, text: 'final answer from the file' });

@@ -492,6 +492,9 @@ export class Hub extends EventEmitter {
     throw new Error(failed.length ? `No AI tool on the team could do it. ${failed.join('. ')}` : back ? `Every AI tool on the team is resting. The next one is back at ${new Date(back).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : 'No laptop with an AI tool is online.');
   }
 
+  /** This hub sent that Captain call and still waits for its result. */
+  issued = (jobId: string) => this.jobs.has(jobId);
+
   private nextBack = () => (this.rests.length ? Math.min(...this.rests.map((r) => r.until)) : undefined);
 
   private sendJob(c: CaptainRef, kind: CaptainJob['kind'], prompt: string, schema: object, askedBy?: string): Promise<JobOutcome> {

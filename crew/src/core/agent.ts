@@ -48,6 +48,8 @@ export interface AgentOptions {
   state?: TeamState;
   /** Something a phone of this laptop's person asks of this laptop. */
   onPhone?: (method: string, args: unknown[]) => Promise<unknown>;
+  /** This laptop runs the hub itself, and that hub sent this Captain call. */
+  issued?: (jobId: string) => boolean;
 }
 
 interface Run {
@@ -62,6 +64,10 @@ interface Run {
 }
 
 const LOOP_LIMIT = 12;
+
+/** Ids from the hub become names of folders that are deleted afterwards, so none may lead out of ours. */
+const safeId = (v: unknown) => typeof v === 'string' && /^[\w-]{1,100}$/.test(v);
+const safeTask = (t: Task) => safeId(t.id) && Number.isInteger(t.lease) && /^crew\/[\w-]+$/.test(t.branch);
 
 export class Agent extends EventEmitter {
   readonly link: AgentLink;
@@ -88,6 +94,8 @@ export class Agent extends EventEmitter {
   private outbox: AgentToHub[] = [];
   private unconfirmed = new Map<string, ResultMessage>();
   private commands = new Map<string, { ok: () => void; fail: (e: Error) => void }>();
+  /** Until when a Captain call can be the answer to what this laptop's person asked for. */
+  private asked = { plan: 0, answer: 0 };
   private welcomed = false;
   private closing = false;
   private repoReady?: Promise<void>;
@@ -201,6 +209,7 @@ export class Agent extends EventEmitter {
   private async onPhoneCall(m: Extract<HubToAgent, { type: 'phone-call' }>): Promise<void> {
     const reply = (r: { ok: boolean; value?: unknown; error?: string }) => void this.link.send({ type: 'phone-result', id: m.id, ...r });
     try {
+      if (!this.o.profile.phone) throw new Error('Phone access is off on your laptop.');
       if (!this.o.onPhone) throw new Error('Forge Crew runs without its window on your laptop, so this is not possible from a phone.');
       reply({ ok: true, value: await this.o.onPhone(m.method, m.args) });
     } catch (e) {
@@ -260,6 +269,7 @@ export class Agent extends EventEmitter {
       case 'brief':
         return this.setBrief(m);
       case 'offer':
+        if (!safeTask(m.task)) return this.log('Refused a task with an id or branch that is not allowed');
         return this.onOffer(m.task, m.workerId);
       case 'cancel': {
         const r = this.runs.get(m.taskId);
@@ -280,6 +290,7 @@ export class Agent extends EventEmitter {
         this.workers = this.workers.filter((w) => w.id !== m.workerId);
         return;
       case 'job':
+        if (!safeId(m.job.jobId)) return this.log('Refused a Captain call with an id that is not allowed');
         return this.onJob(m.job);
       case 'job-cancel':
         this.jobs.get(m.jobId)?.abort();
@@ -296,8 +307,8 @@ export class Agent extends EventEmitter {
         this.emit('handover', m.to, m.epoch);
         return;
       case 'phones':
-        this.phones = m.n;
-        this.emit('phones', m.n);
+        this.phones = this.o.profile.phone ? m.n : 0;
+        this.emit('phones', this.phones);
         return;
       case 'phone-call':
         return this.onPhoneCall(m);
@@ -373,12 +384,18 @@ export class Agent extends EventEmitter {
         this.commands.delete(id);
         no(new Error('The main laptop did not answer.'));
       }, c.do === 'plan' ? 45 * 60_000 : 90_000);
-      this.commands.set(id, { ok: () => (clearTimeout(timer), ok()), fail: (e) => (clearTimeout(timer), no(e)) });
+      if (c.do === 'plan') this.asked.plan = Date.now() + 45 * 60_000;
+      const over = () => {
+        clearTimeout(timer);
+        if (c.do === 'plan') this.asked.plan = 0;
+      };
+      this.commands.set(id, { ok: () => (over(), ok()), fail: (e) => (over(), no(e)) });
       this.link.send({ type: 'command', id, command: c });
     });
   }
 
   say(to: string, text: string, replyTo?: string): void {
+    if (to.toLowerCase() === 'captain') this.asked.answer = Date.now() + 15 * 60_000;
     this.send({ type: 'msg', draft: { from: { role: 'human', name: this.state?.members.find((m) => m.id === this.id)?.name ?? this.o.profile.name, member: this.id }, to, text, kind: to.toLowerCase() === 'captain' ? 'ask' : 'note', replyTo } });
   }
 
@@ -412,7 +429,9 @@ export class Agent extends EventEmitter {
     try {
       const cap = this.restIfOverCap(j.provider);
       if (cap) return reply({ ok: false, error: 'reached the daily cap its person set', limited: true, until: cap });
-      if (j.askedBy !== this.id && !this.o.profile.autoApprove && !(await this.ask({ kind: 'job', job: j, goal: this.state?.goal ?? '' }, abort.signal))) return reply({ ok: false, declined: true, error: 'its person declined' });
+      // The hub says who asked, and any teammate can become the hub. So it only counts if we know of it.
+      const mine = j.askedBy === this.id && (this.o.issued?.(j.jobId) || Date.now() < (this.asked[j.kind as 'plan' | 'answer'] ?? 0));
+      if (!mine && !this.o.profile.autoApprove && !(await this.ask({ kind: 'job', job: j, goal: this.state?.goal ?? '' }, abort.signal))) return reply({ ok: false, declined: true, error: 'its person declined' });
       const scratch = join(this.o.workdir, 'scratch', `job-${j.jobId}`);
       await mkdir(scratch, { recursive: true });
       let cwd = scratch;

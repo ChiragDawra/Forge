@@ -28,7 +28,7 @@ It is asked for tasks of 10 to 40 minutes each. How many depends on the workers 
 
 **Fallback order:** the chosen Captain, then other tools on the same laptop, then other laptops, skipping resting ones. The order of tools is Claude Code, Codex, Antigravity, Gemini CLI, OpenCode, custom.
 
-**Permission.** A Captain call runs on somebody's laptop. That person is asked first, like for a task, unless they started the call themselves or their laptop starts tasks without asking.
+**Permission.** A Captain call runs on somebody's laptop. That person is asked first, like for a task, unless they started the call themselves or their laptop starts tasks without asking. A call started from a phone is asked for as well when another laptop runs the team, because only the phone and that laptop know who started it.
 
 ## Foreman
 
