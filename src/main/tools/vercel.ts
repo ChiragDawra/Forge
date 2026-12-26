@@ -49,7 +49,8 @@ export async function deployToVercel(
 
   // Build CLI command
   const flags: string[] = ['--no-clipboard', '--yes']
-  if (token) flags.push(`--token=${token}`)
+  // The shell fills it in: a failed command is quoted in the error, which is shown and saved in the report.
+  if (token) flags.push(process.platform === 'win32' ? '--token="%VERCEL_TOKEN%"' : '--token="$VERCEL_TOKEN"')
   if (options.production) flags.push('--prod')
   if (options.projectName) flags.push(`--name=${sanitizeProjectName(options.projectName)}`)
 
