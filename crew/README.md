@@ -62,8 +62,8 @@ Installers are not signed, so macOS and Windows ask once whether to open them.
 | Gemini CLI | not run yet |
 | Big teams | 15 laptops with 60 workers, and one laptop with 15, with practice agents on one Mac |
 | Go online, phone page | through a real Cloudflare tunnel, in a phone-sized browser window. Not yet on a real phone |
-| Installers of 0.1.0 | installed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51827896970), then a run with practice agents: Mac with Apple and Intel chip, Windows, Ubuntu 24.04 and 26.04, AppImage |
-| Windows, Linux, Mac | tests and a run of the real app with practice agents passed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51826080326). Nobody has used it by hand on Windows or Linux yet |
+| Installers of 0.1.1 | installed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51913205455), on Windows and Ubuntu also over 0.1.0, then a run with practice agents: Mac with Apple and Intel chip, Windows, Ubuntu 24.04 and 26.04, AppImage |
+| Windows, Linux, Mac | tests and a run of the real app with practice agents passed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51910945874). Nobody has used it by hand on Windows or Linux yet |
 | [Website for phones](https://forge-ebon-eta.vercel.app) | runs on Vercel, the same files as a build here, and it reached a meeting point over the internet. Nobody has signed in there yet |
 | Relay on Cloudflare, Docker image | not deployed yet; page and relay were checked locally |
 | Two physical laptops | not tried yet |

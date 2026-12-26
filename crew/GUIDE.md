@@ -228,7 +228,7 @@ The code holds the passcode of the team, so do not post pictures of it. When the
 |---|---|---|
 | A tool reaches its limit | It rests until the time it named, or half an hour if it named none. Its task moves on with the work saved so far | Nothing, or add another tool |
 | A laptop sleeps, crashes or loses its network | After about 20 seconds its tasks go to others, from the last saved state. Work is saved every 45 seconds | Open the app again and press "Return to …" |
-| The main laptop disappears | Another one takes over, in about half a minute, or a good minute when the team is online. Work goes on meanwhile | The owner can take it back: click a laptop, "Make it the main laptop" |
+| The main laptop disappears | Another one takes over, in about half a minute, or about a minute and a half when the team is online. Work goes on meanwhile | The owner can take it back: click a laptop, "Make it the main laptop" |
 | Two tasks change the same lines | The conflict goes back to a worker, at most twice | "Try again", or do it by hand |
 | A task fails twice | The Captain rewrites it once. After that it stays under "Needs attention" | Change the instructions, or "Try again" |
 | A worker is stuck | It is stopped after 8 minutes without a sign, or 45 minutes in all | Press Stop earlier |
