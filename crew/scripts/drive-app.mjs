@@ -89,7 +89,7 @@ async function open(name, { link, profile = {} } = {}) {
     if (r.exceptionDetails) throw new Error(`${name}: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
     return r.result.value;
   };
-  app.text = () => app.js('return document.body.innerText');
+  app.text = () => app.js(`return document.body?.innerText ?? ''`); // no body yet while the page is loading
   app.see = async (what, ms = 20_000) => {
     const until = Date.now() + ms;
     const ok = typeof what === 'string' ? (t) => t.includes(what) : (t) => what.test(t);
@@ -292,7 +292,8 @@ async function takeover(a, b) {
   a.lost = true;
   a.child.kill('SIGKILL');
   const from = performance.now();
-  await b.see('1 of 2 online', 70_000);
+  // An online team gets a new internet address, which can take more than a minute by itself.
+  await b.see('1 of 2 online', online ? 240_000 : 70_000);
   // Now Ben leads: the main mark moved to this copy.
   await b.press('Table');
   const until = Date.now() + 40_000;
