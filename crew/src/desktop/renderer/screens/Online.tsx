@@ -26,7 +26,7 @@ export function GoOnline({ view, tunnel, then }: { view: TeamView; tunnel: boole
           </span>
         </div>
         <small>
-          {failed ? `The last try did not work: ${failed} The app tries again by itself.` : meeting ? 'It mostly takes a second. If the meeting server is down, the app gets an address from Cloudflare instead, which can take some minutes.' : 'It mostly takes under a minute. When Cloudflare is busy it can take ten or more.'} You can close this and go on working.
+          {failed ? `The last try did not work: ${failed} The app tries again by itself.` : meeting ? 'It mostly takes a second. If the meeting server is down, the app gets an address from Cloudflare instead, which can take some minutes.' : 'It takes a minute, or ten and more when Cloudflare is busy.'} You can close this and go on working.
         </small>
       </div>
     );

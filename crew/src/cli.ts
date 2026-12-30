@@ -215,7 +215,7 @@ async function teamConsole(open: (o: TeamOptions) => Promise<Team>, profile: Awa
           return team.command({ do: 'handover', to: member(text).id });
         case 'online':
           await team.goOnline();
-          return 'The internet address is on its way, mostly within a minute. When Cloudflare is busy it can take ten or more. The new invite link is printed here then.';
+          return 'The internet address is on its way. It takes a minute, or ten and more when Cloudflare is busy. The new invite link is printed here then.';
         case 'invite':
           return invite();
         case 'quit':
