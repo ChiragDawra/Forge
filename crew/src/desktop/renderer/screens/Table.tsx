@@ -419,6 +419,7 @@ function Reply({ from, to, text, id, at }: { from: string; to: string; text: str
 
 function Invite({ view }: { view: TeamView }) {
   const tunnel = useStore((s) => s.boot?.tunnel);
+  const meeting = useStore((s) => s.boot?.meeting);
   const { state } = view;
   const close = () => set({ inviteOpen: false });
   const local = state.via === 'lan';
@@ -427,7 +428,7 @@ function Invite({ view }: { view: TeamView }) {
       {local ? (
         <div className={state.internet?.since ? 'note' : 'note bad'}>
           <p>
-            <b>This link works only for laptops on this Wi-Fi.</b> For people anywhere else, go online first and send the new link.
+            <b>This link works only for laptops on this Wi-Fi.</b> {meeting ? 'Go online, and it works from anywhere.' : 'For people anywhere else, go online first and send the new link.'}
           </p>
           <GoOnline view={view} tunnel={!!tunnel} then="The new link appears here." />
         </div>
@@ -455,7 +456,7 @@ function Invite({ view }: { view: TeamView }) {
         </dd>
       </dl>
       <p className="note">Anybody with the link can join and send tasks to your AI tools, so share it only with your team. They also need to be allowed to push to {state.remote.startsWith('http') || state.remote.includes('@') ? <code>{state.remote.replace(/\/\/[^@/]*@/, '//')}</code> : 'the repository'}.</p>
-      {!local && <p className="note">The link works from anywhere{state.via === 'tunnel' ? ' while a main laptop is open. It changes when the main laptop does' : ''}.</p>}
+      {!local && <p className="note">The link works from anywhere{state.via === 'tunnel' ? ' while a main laptop is open' : ''}.{state.relay.endsWith('.trycloudflare.com') ? ' It changes when the main laptop does.' : ''}</p>}
     </Modal>
   );
 }

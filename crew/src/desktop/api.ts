@@ -16,8 +16,10 @@ export interface Boot {
   /** Still looking for tools: `found` is from last time, or empty. */
   looking: boolean;
   teams: Pick<SavedTeam, 'team' | 'name' | 'host' | 'solo' | 'usedAt'>[];
-  /** cloudflared is installed, so a team can go online from this laptop. */
+  /** A team can go online from this laptop: there is a meeting server, or cloudflared is installed. */
   tunnel: boolean;
+  /** Going online starts at the shared meeting server. */
+  meeting: boolean;
   git: boolean;
   /** API-key variables that are set and will be left out of runs. */
   keys: string[];

@@ -419,7 +419,7 @@ export class Remote implements CrewBridge {
   /** Before the laptop has told us, or while it is off, there is only the name. */
   async boot(): Promise<Boot> {
     const name = this.state?.members.find((m) => m.id === this.saved?.member)?.name ?? '';
-    return this.lastBoot ?? { profile: { name, connectors: [] }, found: [], looking: false, teams: [], tunnel: false, git: true, keys: [], platform: 'web', version: '', catalog: [], phone: true };
+    return this.lastBoot ?? { profile: { name, connectors: [] }, found: [], looking: false, teams: [], tunnel: false, meeting: false, git: true, keys: [], platform: 'web', version: '', catalog: [], phone: true };
   }
   command = (c: CrewCommand) => this.call<void>('command', [c], c.do === 'plan' ? 45 * 60_000 : 90_000);
   say = (to: string, text: string, replyTo?: string) => this.call<void>('say', [to, text, replyTo]);

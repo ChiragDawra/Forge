@@ -33,7 +33,7 @@ export const lanAddresses = (nets = networkInterfaces()): string[] =>
     .map((a) => a.ip);
 
 /** Why nobody answers at the address of an invite, and what to do about it. `mine` is this laptop's own address. */
-export function whySilent(relay: string, mine = lanAddress()): string | undefined {
+export function whySilent(relay: string, mine = lanAddress(), platform: string = process.platform): string | undefined {
   let host: string;
   try {
     host = new URL(relay).hostname;
@@ -43,7 +43,7 @@ export function whySilent(relay: string, mine = lanAddress()): string | undefine
   const ask = 'ask the owner to press "Go online" under Invite and to send you the new link';
   if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$/.test(host)) {
     const part = (ip: string) => ip.split('.').slice(0, 3).join('.');
-    if (part(host) === part(mine)) return `The owner's laptop (${host}) does not answer, although it seems to be on the same network. Is Forge Crew open there? If it is, a firewall or this Wi-Fi keeps the laptops apart: ${ask}.`;
+    if (part(host) === part(mine)) return `The owner's laptop (${host}) does not answer, although it seems to be on the same network. Is Forge Crew open there? If it is, a firewall or this Wi-Fi keeps the laptops apart: ${ask}.${platform === 'darwin' ? ' On this Mac, also allow Forge Crew under System Settings, Privacy & Security, Local Network.' : ''}`;
     return `This link works only on the owner's own network (${part(host)}.x). ${mine.startsWith('127.') ? 'This laptop is on no network' : `This laptop is on another one (${part(mine)}.x)`}. Join the same Wi-Fi, or ${ask}.`;
   }
   if (host.endsWith('.trycloudflare.com')) return 'The internet address in this link does not answer. It changes when the owner opens the team again, so ask for the newest link, and whether Forge Crew is open on their laptop.';

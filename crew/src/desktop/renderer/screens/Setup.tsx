@@ -83,7 +83,7 @@ function Create({ boot }: { boot: Boot }) {
             disabled={!boot.tunnel}
             onChange={() => setConnect('online')}
             title="Online"
-            text={boot.tunnel ? 'From anywhere, through a free Cloudflare tunnel that starts on this laptop. The team can start at once; the link for others follows, mostly within a minute.' : 'Needs cloudflared, which is free and needs no account. Install it, then press Check again on the first screen.'}
+            text={boot.meeting ? 'From anywhere, through the meeting server of Forge Crew. Laptops on the same Wi-Fi still talk to each other directly.' : boot.tunnel ? 'From anywhere, through a free Cloudflare tunnel that starts on this laptop. The team can start at once; the link for others follows, mostly within a minute.' : 'Needs cloudflared, which is free and needs no account. Install it, then press Check again on the first screen.'}
           />
           <Radio name="net" checked={connect === 'server'} onChange={() => setConnect('server')} title="Your own meeting server" text="For groups that run the relay from the guide." />
           {connect === 'server' && (

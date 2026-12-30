@@ -14,6 +14,7 @@ import { serveCrewMcp } from './core/mcp.js';
 import { MAX_WORKERS, PROVIDER_IDS, PROVIDER_NAMES, type Activity, type MemberInfo, type Message, type ProviderId, type TeamState } from './core/protocol.js';
 import { startRelay } from './core/relay.js';
 import { localSkills, removeSkill, saveSkill } from './core/skills.js';
+import { meetingServer } from './core/online.js';
 import { hasTunnel } from './core/tunnel.js';
 import { savedTeams, Team, type TeamOptions } from './core/team.js';
 import { UsageBook } from './core/usage.js';
@@ -243,7 +244,8 @@ async function main() {
       say(`Settings: ${profilePath()} (name: ${profile.name})`);
       say(ps.length ? `AI tools:\n${ps.map((p) => `  ${PROVIDER_NAMES[p.id]} ${p.version}${p.models?.length ? ` (${p.models.length} models)` : ''}`).join('\n')}` : 'No AI coding tools found. Install one of Claude Code, Codex, Antigravity, Gemini CLI or OpenCode, and sign in once. OpenCode has free models.');
       say(`Connectors: ${profile.connectors.map((c) => c.name).join(', ') || 'none'}`);
-      say(`Tunnel for other networks: ${(await hasTunnel()) ? 'ready' : 'install cloudflared to use --online'}`);
+      const tunnel = await hasTunnel();
+      say(`Going online: ${meetingServer() ? `through the meeting server${tunnel ? ', or a tunnel when it is down' : ''}` : tunnel ? 'through a Cloudflare tunnel' : 'install cloudflared to use --online'}`);
       const keys = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'GEMINI_API_KEY'].filter((k) => process.env[k]);
       if (keys.length) say(`Note: ${keys.join(', ')} is set. Forge Crew removes it for each run, so the tools use your subscription.`);
       return;

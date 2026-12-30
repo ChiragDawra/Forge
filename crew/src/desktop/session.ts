@@ -15,6 +15,7 @@ import { MIN_PASSWORD, PHONE_SETTINGS, type PhoneMethod } from '../core/phone.js
 import { MAX_WORKERS, newId, type CrewCommand, type ProviderInfo } from '../core/protocol.js';
 import { localSkills, removeSkill, saveSkill } from '../core/skills.js';
 import { forgetTeam, savedTeams, Team, type TeamOptions } from '../core/team.js';
+import { meetingServer } from '../core/online.js';
 import { hasTunnel } from '../core/tunnel.js';
 import { UsageBook } from '../core/usage.js';
 import type { AppEvent, Ask, Boot, CrewApi, HostOptions, TeamView } from './api.js';
@@ -125,7 +126,8 @@ export class Session extends EventEmitter implements CrewApi {
       found: this.found,
       looking: !!this.looking,
       teams: (await savedTeams(this.home)).map(({ team, name, host, solo, usedAt }) => ({ team, name, host, solo, usedAt })),
-      tunnel: this.tunnel,
+      tunnel: this.tunnel || !!meetingServer(),
+      meeting: !!meetingServer(),
       git: this.hasGit,
       keys: ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY'].filter((k) => process.env[k]),
       platform: process.platform,

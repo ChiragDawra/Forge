@@ -509,7 +509,7 @@ export class Demo implements CrewBridge {
       profile: structuredClone(this.profile),
       found: people()[0].providers,
       teams: [{ team: 'K7QX-M2PD', name: 'Night Market', host: true, usedAt: Date.now() - 3_600_000 }],
-      looking: false, tunnel: false, git: true, keys: [], platform: 'web', version: 'demo',
+      looking: false, tunnel: false, meeting: false, git: true, keys: [], platform: 'web', version: 'demo',
       catalog: [
         { name: 'context7', title: 'Context7', about: 'Current documentation for libraries', url: 'https://mcp.context7.com/mcp' },
         { name: 'playwright', title: 'Playwright', about: 'Drive a browser to test the app', command: 'npx', args: ['-y', '@playwright/mcp@latest'] },
