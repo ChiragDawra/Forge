@@ -2,7 +2,7 @@ One Captain plans, and every teammate's laptop builds its part with the AI codin
 
 **New in 0.1.2**
 
-- "Go online" no longer gives up. Cloudflare sometimes needs ten minutes or more to make a new internet address work. The app now waits for it in the background, the team goes on working, and the new invite link appears by itself.
+- "Go online" no longer gives up. Cloudflare sometimes needs ten minutes or more to make a new internet address work. The app now waits for it in the background, tries a second and a third address when the first takes long, the team goes on working, and the new invite link appears by itself.
 - The invite window says clearly when a link works on your Wi-Fi only.
 - When joining fails, the message says why, for example that the two laptops are on different networks, and what to do.
 - When the main laptop of an online team disappears, the next one takes over in about half a minute instead of a minute and a half.

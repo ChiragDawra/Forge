@@ -82,7 +82,50 @@ const askHttps: Ask = async (host) => {
   return Answer.filter((a) => a.type === 1).map((a) => a.data);
 };
 
-export function startTunnel(port: number, on: TunnelEvents): Tunnel {
+/**
+ * One new address may work after two minutes while another, opened before it, does not within a quarter of an hour.
+ * So a second and a third are opened next to the first when it takes long, and whichever works first is used.
+ */
+export function startTunnel(port: number, on: TunnelEvents, one = openOne, more = [3 * 60_000, 8 * 60_000]): Tunnel {
+  const all = new Set<Tunnel>();
+  let timers: NodeJS.Timeout[] = [];
+  let over = false;
+  const add = (): Tunnel => {
+    const t = one(port, {
+      log: on.log,
+      online: (url) => {
+        if (over) return;
+        timers.forEach(clearTimeout);
+        for (const other of all)
+          if (other !== t) {
+            all.delete(other);
+            other.close();
+          }
+        on.online(url);
+      },
+      lost: (why, missing) => {
+        if (!all.delete(t) || over || all.size) return;
+        over = true;
+        timers.forEach(clearTimeout);
+        on.lost(why, missing);
+      },
+    });
+    all.add(t);
+    return t;
+  };
+  const { started } = add();
+  timers = more.map((ms) => setTimeout(add, ms).unref());
+  return {
+    started,
+    close: () => {
+      over = true;
+      timers.forEach(clearTimeout);
+      for (const t of all) t.close();
+    },
+  };
+}
+
+function openOne(port: number, on: TunnelEvents): Tunnel {
   const child = spawn('cloudflared', ['tunnel', '--url', `http://127.0.0.1:${port}`, '--no-autoupdate'], { env: childEnv(true), stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true });
   let text = '';
   let over = false;

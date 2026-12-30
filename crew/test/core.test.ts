@@ -11,7 +11,7 @@ import { pickName } from '../src/core/names.js';
 import { newTask } from '../src/core/plan.js';
 import { newTeamCode } from '../src/core/protocol.js';
 import { whySilent } from '../src/core/net.js';
-import { newName, startTunnel, tunnelUrl } from '../src/core/tunnel.js';
+import { newName, startTunnel, tunnelUrl, type TunnelEvents } from '../src/core/tunnel.js';
 import { nextMidnight, UsageBook } from '../src/core/usage.js';
 import { makeRemote, sh, tmp } from './helpers.js';
 
@@ -130,6 +130,34 @@ describe('names, usage, tunnel', () => {
     expect(await newName('x.trycloudflare.com', () => false, [silent, https], waits)).toEqual(['104.16.0.2']);
     expect(await newName('x.trycloudflare.com', () => false, [silent, silent], waits)).toEqual([]);
     expect(await newName('x.trycloudflare.com', () => true, [late], waits)).toEqual([]);
+  });
+
+  it('opens more addresses when the first takes long, and keeps the one that works first', async () => {
+    const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const run = (more: number[]) => {
+      const all: { on: TunnelEvents; closed: boolean }[] = [];
+      const said: string[] = [];
+      const t = startTunnel(1, { online: (u) => said.push(u), lost: (why) => said.push(why) }, (_port, on) => {
+        const x = { on, closed: false };
+        all.push(x);
+        return { started: Promise.resolve(), close: () => void (x.closed = true) };
+      }, more);
+      return { all, said, close: t.close };
+    };
+    const a = run([10, 20, 5000]);
+    await pause(80);
+    expect(a.all.length).toBe(3);
+    a.all[0].on.lost('first', false); // two are left, so nothing is lost yet
+    a.all[1].on.online('wss://second');
+    expect([a.said, a.all.map((x) => x.closed)]).toEqual([['wss://second'], [false, false, true]]);
+    a.all[2].on.online('wss://third');
+    a.all[1].on.lost('stopped', false);
+    expect(a.said).toEqual(['wss://second', 'stopped']);
+
+    const b = run([10]);
+    b.close();
+    await pause(40);
+    expect([b.said, b.all.map((x) => x.closed)]).toEqual([[], [true]]);
   });
 
   it('says why the program for going online does not run', async () => {
