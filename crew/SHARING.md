@@ -12,13 +12,13 @@ Nobody needs an account for Forge Crew. There is no server of yours that has to 
 
 ## 1. Make a download page
 
-The workflow in `.github/workflows/crew.yml` builds the installers for all three systems on GitHub's computers and puts them into a draft release. Versions 0.1.0 and 0.1.1 were made this way. Install the files of a draft once before you publish it: for 0.1.0 this found that the app did not start on new Ubuntu versions, although all tests had passed.
+The workflow in `.github/workflows/crew.yml` builds the installers for all three systems on GitHub's computers and puts them into a draft release. Versions 0.1.0 to 0.1.2 were made this way. Install the files of a draft once before you publish it: for 0.1.0 this found that the app did not start on new Ubuntu versions, although all tests had passed.
 
 1. Commit and push the project.
 2. Set a tag that starts with `crew-v`. The number should be the `version` in `crew/package.json`:
 
 ```bash
-git tag crew-v0.1.1 && git push origin crew-v0.1.1
+git tag crew-v0.1.2 && git push origin crew-v0.1.2
 ```
 
 3. Open the repository on GitHub, then **Actions**. Wait until the run is green.

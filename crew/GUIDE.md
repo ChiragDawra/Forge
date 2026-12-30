@@ -129,7 +129,7 @@ brew install cloudflared
 winget install Cloudflare.cloudflared
 ```
 
-Then choose "Online", or press "Go online" under Invite or Phone later. It can take up to a minute, because Cloudflare first has to publish the new address. The address is a new one each time. Cloudflare offers these [quick tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for tests and development, without any promise that they stay up. Install it on a second laptop too, in case the main one drops out.
+Then choose "Online", or press "Go online" under Invite or Phone later. The team starts at once, and the address follows: mostly within a minute, but when Cloudflare is busy it can take ten minutes or more. The app waits in the background, and the new link appears under Invite. Until then the link works on your own network only. The address is a new one each time. Cloudflare offers these [quick tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for tests and development, without any promise that they stay up. Install it on a second laptop too, in case the main one drops out.
 
 **Your own meeting server on Cloudflare:**
 
@@ -228,7 +228,7 @@ The code holds the passcode of the team, so do not post pictures of it. When the
 |---|---|---|
 | A tool reaches its limit | It rests until the time it named, or half an hour if it named none. Its task moves on with the work saved so far | Nothing, or add another tool |
 | A laptop sleeps, crashes or loses its network | After about 20 seconds its tasks go to others, from the last saved state. Work is saved every 45 seconds | Open the app again and press "Return to …" |
-| The main laptop disappears | Another one takes over, in about half a minute, or about a minute and a half when the team is online. Work goes on meanwhile | The owner can take it back: click a laptop, "Make it the main laptop" |
+| The main laptop disappears | Another one takes over, in about half a minute. When the team was online, laptops elsewhere come back as soon as the new internet address works. Work goes on meanwhile | The owner can take it back: click a laptop, "Make it the main laptop" |
 | Two tasks change the same lines | The conflict goes back to a worker, at most twice | "Try again", or do it by hand |
 | A task fails twice | The Captain rewrites it once. After that it stays under "Needs attention" | Change the instructions, or "Try again" |
 | A worker is stuck | It is stopped after 8 minutes without a sign, or 45 minutes in all | Press Stop earlier |
@@ -237,6 +237,10 @@ The code holds the passcode of the team, so do not post pictures of it. When the
 |---|---|
 | "This laptop can read the repository but not push to it…" | The owner adds you as a collaborator. Then press Check again |
 | "Git could not sign in to that repository…" | Sign in once in a terminal, for example with `gh auth login` |
+| "This link works only on the owner's own network…" | You are on another network. Join the same Wi-Fi, or the owner presses "Go online" under Invite and sends the new link |
+| "The owner's laptop (…) does not answer, although it seems to be on the same network…" | Is the app open there? If it is, a firewall or the Wi-Fi keeps the laptops apart. Use a phone's hotspot, or go online |
+| "The internet address in this link does not answer…" | Ask the owner for the newest link. It changes each time their app opens |
+| "Getting an internet address from Cloudflare…" for a long time | Leave the app open and go on. Pressing again does not make it faster. If you cannot wait, use one Wi-Fi or a phone's hotspot |
 | "The team did not answer…" | Is the owner's app open? Are you on the same network? Otherwise go online |
 | "The team code or passcode is wrong, or the team is not open right now." | Ask for a new link. After a restart or going online the address can be a different one |
 | The phone page does not open | Is the phone in the same Wi-Fi? Otherwise go online and scan the new code |

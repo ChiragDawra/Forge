@@ -1,9 +1,13 @@
 One Captain plans, and every teammate's laptop builds its part with the AI coding tools that person already has.
 
-**New in 0.1.1**
+**New in 0.1.2**
 
-- When a team is online, the code for the phone leads to [a website whose address stays the same](https://forge-ebon-eta.vercel.app). A phone can stay signed in when the team gets a new address.
-- On a slow or stalled connection, finished work no longer waits behind a queue of saves and looks into git.
+- "Go online" no longer gives up. Cloudflare sometimes needs ten minutes or more to make a new internet address work. The app now waits for it in the background, the team goes on working, and the new invite link appears by itself.
+- The invite window says clearly when a link works on your Wi-Fi only.
+- When joining fails, the message says why, for example that the two laptops are on different networks, and what to do.
+- When the main laptop of an online team disappears, the next one takes over in about half a minute instead of a minute and a half.
+- Safer: a laptop runs no hooks or settings out of the team's repository, and always asks its person before planning for somebody else.
+- Codex is found when only its VS Code extension is installed.
 
 **Which file?**
 
@@ -19,7 +23,7 @@ One Captain plans, and every teammate's laptop builds its part with the AI codin
 
 **You also need** git, signed in to the place where your project is, and one AI tool: Claude Code, Codex, Antigravity, Gemini CLI or OpenCode, which has free models.
 
-**Coming from 0.1.0?** Install the new version over the old one. Your settings and teams stay.
+**Coming from an older version?** Install the new version over the old one. Your settings and teams stay.
 
 Press **Practice run** first. It shows everything with pretend agents and uses no tokens.
 

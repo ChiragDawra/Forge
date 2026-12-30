@@ -19,7 +19,7 @@ Not only by reading code, but by being the people who use it, by hand and in aut
 | | Fault | Effect | Now |
 |---|---|---|---|
 | 1 | **Security.** A member's id, visible to the whole team, was enough to act as the owner | Any teammate could give the owner's orders | Every laptop signs with a key of its own |
-| 2 | "Go online" gave up after a fixed time, before Cloudflare had published the new address | It could fail although the tunnel worked | It asks until the address exists, up to a minute. It took 8 to 24 seconds in seven timed tries, and 36 in the app |
+| 2 | "Go online" gave up after a fixed time, before Cloudflare had published the new address | It could fail although the tunnel worked | It asked until the address existed, up to a minute. That was not enough either, see 15 |
 | 3 | A main laptop that left could come back at the wrong moment | The next handover broke | It stays away until it is opened again |
 | 4 | Unknown orders were accepted without a word | You thought something had happened | They are refused with a reason |
 | 5 | Codex refuses to run in a folder without git, and planning calls run in an empty one | Codex could not have been Captain | Fixed. Files, commands, team tools and structured answers were tried with the real Codex, not yet in a team |
@@ -32,6 +32,8 @@ Not only by reading code, but by being the people who use it, by hand and in aut
 | 12 | On Windows the app could not be built from source, because the build picked up settings of the other app in this repository | No installer for Windows. Found by the first run there | Both builds use only their own settings |
 | 13 | Installed from the `.deb`, the app did not start on Ubuntu 23.10 and newer, which forbids programs the namespaces Chromium's sandbox needs | Nobody with a new Ubuntu could have used the download. Found by installing the files of the first draft release | The package brings an AppArmor profile that allows them for this app, and removes it again |
 | 14 | With a slow or stalled connection, the main laptop's looks into git and the saves of unfinished work piled up | Merges and finished work waited behind them. Found while looking into a takeover test that failed on Windows now and then | The next look or save starts only when the last one is done. Fixed in version 0.1.1 |
+| 15 | "Go online" waited 95 seconds at most and then threw the new address away. Since the middle of December 2026 Cloudflare [often needs minutes](https://github.com/cloudflare/cloudflared/issues/1835) to publish one | It failed again and again, and every new try began to wait from the start. A person who pressed the button had this | The tunnel stays open until its address works. The team works on the local network meanwhile, everybody sees what is going on, and a takeover does not wait either. The app asks Cloudflare's own name servers, which know a new address first. Fixed in version 0.1.2 |
+| 16 | An invite for the local network looked like any other. Opened on another network it said only "Opening handshake has timed out" | A teammate elsewhere could not join and did not learn why | The invite window warns before the link is sent, and the message names both networks and the way out. Fixed in version 0.1.2 |
 
 ## 3. Built in this round
 
@@ -64,7 +66,7 @@ Ordered by what could spoil a real hackathon.
 | 5 | Try the result inside the app: start it and show the page | "Does it work?" is the first question after "Finished" |
 | 6 | See the changes of a task before it is merged | People trust agents more when they can look |
 | 7 | Tell the phone when somebody has to decide | Today the page has to be open to show a question |
-| 8 | Go online in about 20 seconds instead of 60 | A new internet address exists after about 17 seconds. The app asks for it too early, and one of the name servers it asks then remembers "not there" for a minute. Asking Cloudflare's own name servers avoids that. It would also make taking over an online team faster |
+| 8 | "Go online" through a relay of our own, with an address that never changes | Quick tunnels come without a promise, and their addresses can take many minutes. The relay for Cloudflare's free plan is written and tested, but never deployed |
 | 9 | Look for new versions | Teams with mixed versions are the most likely source of odd errors |
 | 10 | Templates for goals, such as "web app with login" | Good contracts are the hard part of a plan |
 

@@ -211,7 +211,7 @@ Git's compare-and-swap push (`--force-with-lease` with the exact old value) is t
 
 **Leaving in good order.** Closing the app or pressing Leave saves the work and passes the role on first, so the others do not wait for the timers.
 
-**Measured:** 31 seconds from killing the main app, with its relay, to the other copy leading, on one computer. For a team that was online it took 70 seconds, because the new main laptop had to open a tunnel of its own.
+**Measured:** 31 seconds from killing the main app, with its relay, to the other copy leading, on one computer. A team that was online does not take longer: the new main laptop leads at its local address first and opens a tunnel in the background. The beacon says that an internet address is on its way (`soon`), and laptops elsewhere come back when it is there.
 
 Limits of this design:
 
