@@ -94,7 +94,7 @@ export function startTunnel(port: number, on: TunnelEvents, one = openOne, more 
     const t = one(port, {
       log: on.log,
       online: (url) => {
-        if (over) return;
+        if (over || !all.has(t)) return;
         timers.forEach(clearTimeout);
         for (const other of all)
           if (other !== t) {
