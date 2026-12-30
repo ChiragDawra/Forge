@@ -98,8 +98,6 @@ interface Place {
   closed?: boolean;
 }
 
-const LEADS = 'This laptop runs the team';
-
 const teamsDir = (home: string) => join(home, 'teams');
 const teamDir = (home: string, code: string) => join(teamsDir(home), normalizeTeamCode(code));
 
@@ -251,7 +249,7 @@ export class Team extends EventEmitter {
     a.on('welcome', (s: TeamState) => {
       this.saved = { ...this.saved, name: s.name, remote: s.remote, relay: s.relay };
       this.saveTeam();
-      this.set('online', this.hub ? LEADS : 'Connected');
+      this.set('online', this.hub ? 'This laptop runs the team' : 'Connected');
       this.emit('welcomed');
     });
     a.on('activity', (...x) => this.emit('activity', ...x));
