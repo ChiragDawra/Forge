@@ -9,6 +9,9 @@ const VIRTUAL = /^(lo|utun|tun|tap|docker|br-|veth|vmnet|vboxnet|virbr|awdl|llw|
 
 const PRIVATE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
+/** An address on the owner's own network: it works only there, but without internet. */
+export const isDirect = (url: string): boolean => PRIVATE.test(url.replace(/^wss?:\/\//, ''));
+
 function addresses(nets: ReturnType<typeof networkInterfaces>): { ip: string; score: number }[] {
   const found: { ip: string; score: number }[] = [];
   for (const [name, list] of Object.entries(nets))
@@ -69,19 +72,6 @@ export function reachable(url: string, ms = 5000, ips: string[] = []): Promise<b
     ws.on('message', (m) => end(m.toString() === 'pong'));
     ws.on('error', () => end(false));
     ws.on('close', () => end(false));
-  });
-}
-
-/** The address that answers first, or nothing when none does. On one network that is the direct one. */
-export function firstAnswering(urls: string[], ms = 8000, probe = reachable): Promise<string | undefined> {
-  return new Promise((resolve) => {
-    let left = urls.length;
-    if (!left) return resolve(undefined);
-    for (const url of urls)
-      void probe(url, ms).then((ok) => {
-        if (ok) resolve(url);
-        else if (!--left) resolve(undefined);
-      });
   });
 }
 

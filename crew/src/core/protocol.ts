@@ -196,6 +196,8 @@ export interface TeamState {
   owner: string;
   /** Address members use. */
   relay: string;
+  /** More addresses of the same main laptop. All are tried at once. */
+  also?: string[];
   via: RelayKind;
   /** On the way to an address that works from anywhere: since when, and what went wrong last. Without `since` it was given up. */
   internet?: { since?: number; failed?: string };

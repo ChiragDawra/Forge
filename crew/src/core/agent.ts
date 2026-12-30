@@ -29,6 +29,8 @@ export type ApprovalRequest = { kind: 'task'; task: Task; worker: WorkerSpec } |
 
 export interface AgentOptions {
   relay: string;
+  /** More addresses of the same team. All are tried at once. */
+  also?: string[];
   team: string;
   passcode: string;
   workdir: string;
@@ -107,7 +109,7 @@ export class Agent extends EventEmitter {
     super();
     this.id = o.profile.memberId ?? newId();
     this.key = o.profile.memberKey ?? newMemberKey();
-    this.link = new AgentLink(o.relay, o.team, o.passcode, o.profile.name);
+    this.link = new AgentLink(o.relay, o.team, o.passcode, o.profile.name, o.also);
     this.repo = join(o.workdir, 'repo');
     this.log = o.log ?? (() => {});
     this.usage = o.usage ?? new UsageBook(join(o.workdir, 'usage.json'));
@@ -498,7 +500,8 @@ export class Agent extends EventEmitter {
       this.lastSent.set(worker, Date.now());
       this.send({ type: 'activity', worker, taskId, a });
     };
-    const wait = 180 - (now - (this.lastSent.get(worker) ?? 0));
+    // Over the internet every message counts: the meeting server has a daily limit.
+    const wait = (this.link.far ? 700 : 180) - (now - (this.lastSent.get(worker) ?? 0));
     if (wait <= 0) go();
     else this.held.set(worker, setTimeout(go, wait));
   }

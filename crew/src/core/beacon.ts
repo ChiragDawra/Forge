@@ -16,6 +16,8 @@ export interface Beacon {
   hub: string;
   /** Address the others use. */
   relay: string;
+  /** More addresses of the same laptop. */
+  also?: string[];
   /** An address that works from anywhere is on its way and will replace this one. */
   soon?: boolean;
   at: number;

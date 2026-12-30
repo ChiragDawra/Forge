@@ -6,7 +6,7 @@ import { checkText, helloText } from './identity.js';
 import { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 import { globsOverlap } from './glob.js';
-import { HubLink } from './link.js';
+import { HubLinks } from './link.js';
 import { addFiles, commit, defaultBranch, ensureClone, git, isNetworkError, isRejected, merge, remoteBranchExists, repoMap, startRemote } from './git.js';
 import { addEntry, newLedger, renderBrief, type Ledger } from './ledger.js';
 import { DEFAULT_REST_MS } from './limits.js';
@@ -25,6 +25,8 @@ export interface HubOptions {
   relay: string;
   /** Address the others use, for invites and for whoever takes over. */
   publicRelay?: string;
+  /** More addresses that lead to this laptop. */
+  also?: string[];
   team: string;
   passcode: string;
   /** Git remote every member can push to, e.g. a GitHub repo they are all collaborators on. */
@@ -72,7 +74,7 @@ const MAX_REQUESTED = 8;
 const HISTORY = 300;
 
 export class Hub extends EventEmitter {
-  readonly link: HubLink;
+  readonly link: HubLinks;
   readonly members = new Map<string, Member>();
   tasks: Task[] = [];
   ledger: Ledger = newLedger();
@@ -85,6 +87,7 @@ export class Hub extends EventEmitter {
   history: Message[] = [];
   epoch: number;
   publicRelay: string;
+  also: string[];
   via: RelayKind;
   internet: TeamState['internet'];
 
@@ -115,13 +118,14 @@ export class Hub extends EventEmitter {
 
   constructor(private o: HubOptions) {
     super();
-    this.link = new HubLink(o.relay, o.team, o.passcode, o.ownerToken);
+    this.link = new HubLinks(o.relay, o.team, o.passcode, o.ownerToken);
     this.repo = join(o.workdir, 'hub-repo');
     this.integration = o.resume?.integration ?? o.integration ?? 'crew/integration';
     this.log = o.log ?? (() => {});
     this.epoch = o.epoch ?? 1;
     this.owner = o.owner ?? o.resume?.owner ?? o.self;
     this.publicRelay = o.publicRelay ?? o.relay;
+    this.also = o.also ?? [];
     this.via = o.via ?? 'lan';
     this.internet = o.internet;
     this.history = o.history?.slice(-HISTORY) ?? [];
@@ -168,7 +172,7 @@ export class Hub extends EventEmitter {
 
   async start(): Promise<void> {
     await this.prepareRepo();
-    this.link.on('leave', (peer: string) => this.onLeave(peer));
+    this.link.on('leave', (peer: string, ours?: boolean) => this.onLeave(peer, ours));
     this.link.on('message', (peer: string, m: AgentToHub) => {
       try {
         this.onMessage(peer, m);
@@ -181,7 +185,6 @@ export class Hub extends EventEmitter {
       for (const m of this.members.values()) if (!m.online) m.awaySince = Date.now();
     });
     this.link.on('down', () => {
-      for (const m of this.members.values()) this.markAway(m);
       this.emit('down');
       this.changed();
     });
@@ -242,6 +245,7 @@ export class Hub extends EventEmitter {
       hub: this.o.self ?? '',
       owner: this.owner ?? '',
       relay: this.publicRelay,
+      also: this.also.length ? this.also : undefined,
       via: this.via,
       internet: this.internet,
       ownerToken: this.link.ownerToken ?? this.o.ownerToken ?? '',
@@ -325,18 +329,19 @@ export class Hub extends EventEmitter {
     m.peer = undefined;
   }
 
-  private onLeave(peer: string): void {
+  /** `ours`: it was this laptop's own connection that broke. */
+  private onLeave(peer: string, ours = false): void {
     this.phones.onLeave(peer);
     const m =this.members.get(this.peers.get(peer) ?? '');
     this.peers.delete(peer);
     if (!m || m.peer !== peer) return;
     this.markAway(m);
-    this.say(`${m.name}'s laptop lost its connection`);
+    if (!ours) this.say(`${m.name}'s laptop lost its connection`);
     this.changed();
   }
 
   private tick(): void {
-    if (!this.link.ready) return;
+    if (!this.link.sees) return;
     const now = Date.now();
     let again = false;
     for (const m of this.members.values()) {
@@ -441,7 +446,7 @@ export class Hub extends EventEmitter {
 
   private nameOf = (id?: string) => this.members.get(id ?? '')?.name ?? 'a laptop that left';
 
-  private sendTo(memberId: string | undefined, msg: Parameters<HubLink['send']>[1]): void {
+  private sendTo(memberId: string | undefined, msg: Parameters<HubLinks['send']>[1]): void {
     const peer = this.members.get(memberId ?? '')?.peer;
     if (peer) this.link.send(peer, msg);
   }
@@ -1204,8 +1209,9 @@ export class Hub extends EventEmitter {
   }
 
   /** The address changed, for example after going online through a tunnel. */
-  setPublicRelay(url: string): void {
+  setPublicRelay(url: string, also: string[] = []): void {
     this.publicRelay = url;
+    this.also = also;
     this.changed();
   }
 

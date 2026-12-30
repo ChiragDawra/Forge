@@ -36,7 +36,7 @@ try {
     await new Promise((r) => setTimeout(r, 200));
   }
   code = await new Promise((done) => {
-    const t = spawn(process.execPath, [join(here, '../node_modules/vitest/vitest.mjs'), 'run', 'test/relay-worker.test.ts'], { cwd: join(here, '..'), env: { ...process.env, CREW_WORKER_URL: `ws://127.0.0.1:${port}`, CREW_HEARTBEAT_MS: '1000' }, stdio: 'inherit' });
+    const t = spawn(process.execPath, [join(here, '../node_modules/vitest/vitest.mjs'), 'run', 'test/relay-worker.test.ts', 'test/meeting.test.ts'], { cwd: join(here, '..'), env: { ...process.env, CREW_WORKER_URL: `ws://127.0.0.1:${port}`, CREW_HEARTBEAT_MS: '1000' }, stdio: 'inherit' });
     t.on('close', (c) => done(c ?? 1));
   });
   if (code) console.error(said.slice(-3000));

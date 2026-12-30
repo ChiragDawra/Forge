@@ -12,7 +12,8 @@ import { crewHome, writeJson, type Profile } from './connectors.js';
 import { createLocalRemote, removeDir, startRemote } from './git.js';
 import { Hub, type HubOptions } from './hub.js';
 import { RelayError } from './link.js';
-import { firstAnswering, lanAddress, lanAddresses, reachable, sleep, whySilent } from './net.js';
+import { isDirect, lanAddress, lanAddresses, reachable, sleep, whySilent } from './net.js';
+import { meetingServer, startOnline, takeSeat, type OnlineEvents } from './online.js';
 import { makeInvite, newPasscode, newTeamCode, normalizeTeamCode, parseInvite, type CrewCommand, type ProviderInfo, type RelayKind, type TeamState } from './protocol.js';
 import { startRelayNear, type RelayHandle } from './relay.js';
 import { startTunnel, type Tunnel } from './tunnel.js';
@@ -30,9 +31,11 @@ export interface TeamTimings {
   challengeMs: number;
   /** Wait before the next try to go online. Doubles each time. */
   againMs: number;
+  /** How often to see whether the laptop changed its network or slept. */
+  lookMs: number;
 }
 
-const TIMINGS: TeamTimings = { checkMs: 10_000, pollMs: 2000, graceMs: 6000, stepMs: 5000, challengeMs: 22_000, againMs: 5000 };
+const TIMINGS: TeamTimings = { checkMs: 10_000, pollMs: 2000, graceMs: 6000, stepMs: 5000, challengeMs: 22_000, againMs: 5000, lookMs: 2000 };
 
 export interface TeamOptions extends Pick<AgentOptions, 'approve' | 'mcp' | 'usage' | 'taskTimeoutMs' | 'idleMs' | 'saveMs' | 'boxMs' | 'onPhone'> {
   profile: Profile;
@@ -50,6 +53,8 @@ export interface TeamOptions extends Pick<AgentOptions, 'approve' | 'mcp' | 'usa
   address?: () => string;
   listen?: string;
   tunnel?: typeof startTunnel;
+  /** Address of the shared meeting server, "" for none. */
+  meeting?: string;
   /** How long joining keeps trying before it gives up. */
   joinMs?: number;
 }
@@ -60,6 +65,7 @@ export interface SavedTeam {
   name: string;
   remote: string;
   relay: string;
+  also?: string[];
   /** This laptop ran the team last. */
   host: boolean;
   /** Only this laptop: nothing listens on the network. */
@@ -85,7 +91,7 @@ export interface TeamStatus {
 interface Place {
   /** Address this laptop uses. */
   local: string;
-  /** Address the others use. */
+  /** Address the others use. The direct ones on the same network come on top, see `ways`. */
   pub: string;
   via: RelayKind;
   token?: string;
@@ -105,6 +111,9 @@ const teamDir = (home: string, code: string) => join(teamsDir(home), normalizeTe
 
 /** A team that was online, or on its way there, goes online again wherever it opens next. */
 const isOnline = (s?: TeamState) => s?.via === 'tunnel' || !!s?.internet?.since;
+
+/** All addresses of the main laptop, the one for everybody first. */
+const waysTo = (x: { relay: string; also?: string[] }): string[] => [x.relay, ...(x.also ?? [])];
 
 /** Teams this laptop was in, newest first. */
 export async function savedTeams(home = crewHome()): Promise<SavedTeam[]> {
@@ -137,6 +146,7 @@ export class Team extends EventEmitter {
   private dir: string;
   private self: string;
   private checker?: NodeJS.Timeout;
+  private looker?: NodeJS.Timeout;
   private checkedAt = Date.now();
   private saver?: NodeJS.Timeout;
   private recovering = false;
@@ -171,7 +181,7 @@ export class Team extends EventEmitter {
       await startRemote(remote, team.saved.name);
       const place: Place = w.relay ? { local: w.relay, pub: w.relay, via: 'server' } : await team.openRelay(!!w.online);
       await team.becomeHub(place, 1, '');
-      await team.enter(() => team.startAgent(place.local));
+      await team.enter(() => team.startAgent([place.local]));
     } catch (e) {
       await team.close();
       throw e;
@@ -179,37 +189,29 @@ export class Team extends EventEmitter {
     return team;
   }
 
-  static async join(o: TeamOptions, w: { invite: string } | { relay: string; team: string; passcode: string }): Promise<Team> {
-    const i = 'invite' in w ? parseInvite(w.invite) : { relay: w.relay, team: normalizeTeamCode(w.team), pass: w.passcode };
+  static async join(o: TeamOptions, w: { invite: string } | { relay: string; also?: string[]; team: string; passcode: string }): Promise<Team> {
+    const i = 'invite' in w ? parseInvite(w.invite) : { relay: w.relay, also: w.also, team: normalizeTeamCode(w.team), pass: w.passcode };
     if (!i.pass) throw new Error('This invite has no passcode in it. Ask the owner for the passcode.');
     // Every address is tried at once, and again for a while: one slow moment must not end the join.
-    let left = [...new Set([i.relay, ...('also' in i ? (i.also ?? []) : [])])];
+    const ways = [...new Set([i.relay, ...(i.also ?? [])])];
     const until = Date.now() + (o.joinMs ?? 20_000);
-    let refused: unknown;
-    let failed: unknown;
-    for (;;) {
-      const url = await firstAnswering(left);
-      if (url) {
-        const team = new Team(o, { team: i.team, passcode: i.pass, name: i.team, remote: '', relay: url, host: false, usedAt: Date.now() });
-        try {
-          await team.enter(() => team.startAgent(url));
-          return team;
-        } catch (e) {
-          await team.close();
-          if (e instanceof RelayError && e.code === 'unreachable') failed = e;
-          else {
-            // Somebody else's team can sit at the same private address on another network.
-            refused = e;
-            left = left.filter((u) => u !== url);
-          }
-        }
+    for (let refusals = 0; ; await sleep(1000)) {
+      const team = new Team(o, { team: i.team, passcode: i.pass, name: i.team, remote: '', relay: i.relay, also: i.also, host: false, usedAt: Date.now() });
+      try {
+        await team.enter(() => team.startAgent(ways));
+        return team;
+      } catch (e) {
+        await team.close();
+        if (!(e instanceof RelayError)) throw e; // the main laptop itself said no, or nothing
+        const silent = e.code === 'unreachable';
+        // A refusal can come from somebody else's team at the same private address, while the right one is slow.
+        if (Date.now() < until && (silent || (e.code === 'bad-join' && ways.length > 1 && !refusals++))) continue;
+        // The meeting server only knows teams that are online. Then the silent direct address is what matters.
+        const direct = isDirect(i.relay) && (silent || !(await reachable(i.relay, 2000)));
+        const why = silent || direct ? whySilent(i.relay, (o.address ?? lanAddress)()) : undefined;
+        throw why ? new Error(why) : e;
       }
-      if (!left.length || Date.now() >= until) break;
-      await sleep(1000);
     }
-    if (refused) throw refused;
-    const why = whySilent(i.relay, (o.address ?? lanAddress)());
-    throw why ? new Error(why) : (failed ?? new RelayError(`Could not connect to ${i.relay}: no answer`, 'unreachable'));
   }
 
   /** Connect, and wait until the main laptop has said welcome. */
@@ -236,18 +238,18 @@ export class Team extends EventEmitter {
     } catch {
       /* never got that far */
     }
-    if (!saved.remote) return Team.join(o, { relay: saved.relay, team: saved.team, passcode: saved.passcode });
+    if (!saved.remote) return Team.join(o, { relay: saved.relay, also: saved.also, team: saved.team, passcode: saved.passcode });
     try {
       const now = await team.store().read();
       const b = now.beacon;
       if (!b || b.hub === team.self) {
         const place = state?.via === 'server' && (await reachable(state.relay)) ? { local: state.relay, pub: state.relay, via: 'server' as const, token: state.ownerToken } : await team.openRelay(isOnline(state));
         await team.becomeHub(place, Math.max(b?.epoch ?? 0, state?.epoch ?? 0) + 1, now.sha, state);
-        await team.enter(() => team.startAgent(place.local, state));
+        await team.enter(() => team.startAgent([place.local], state));
       } else {
-        await team.startAgent(b.relay, state).catch(() => {
+        await team.startAgent(waysTo(b), state).catch(() => {
           // The main laptop may be gone as well. Keep trying, and take over if it is.
-          team.agent.link.retarget(b.relay);
+          team.follow(b);
           void team.recover();
         });
       }
@@ -260,15 +262,16 @@ export class Team extends EventEmitter {
 
   /* ---------------------------------------------------------------- the foreman on this laptop */
 
-  private async startAgent(relay: string, state?: TeamState): Promise<void> {
+  private async startAgent([relay, ...also]: string[], state?: TeamState): Promise<void> {
     const { profile, providers, approve, mcp, usage, taskTimeoutMs, idleMs, saveMs, boxMs, onPhone } = this.o;
-    const a = (this.agent = new Agent({ relay, team: this.saved.team, passcode: this.saved.passcode, workdir: join(this.dir, 'me'), profile, providers, approve, mcp, usage, taskTimeoutMs, idleMs, saveMs, boxMs, onPhone, issued: (id) => !!this.hub?.issued(id), state, log: this.log }));
+    const a = (this.agent = new Agent({ relay, also, team: this.saved.team, passcode: this.saved.passcode, workdir: join(this.dir, 'me'), profile, providers, approve, mcp, usage, taskTimeoutMs, idleMs, saveMs, boxMs, onPhone, issued: (id) => !!this.hub?.issued(id), state, log: this.log }));
     a.on('state', (s: TeamState) => {
       this.keep(s);
+      if (!this.hub) a.link.know(waysTo(s));
       this.emit('state', s);
     });
     a.on('welcome', (s: TeamState) => {
-      this.saved = { ...this.saved, name: s.name, remote: s.remote, relay: s.relay };
+      this.saved = { ...this.saved, name: s.name, remote: s.remote, relay: s.relay, also: s.also };
       this.saveTeam();
       this.set('online', this.hub ? 'This laptop runs the team' : 'Connected');
       this.emit('welcomed');
@@ -288,7 +291,32 @@ export class Team extends EventEmitter {
     });
     a.link.on('down', () => void this.recover());
     a.link.on('hub-left', () => void this.recover());
+    this.look();
     await a.start();
+  }
+
+  /** Go to the main laptop that the beacon names. */
+  private follow(b: Beacon): void {
+    this.agent.link.retarget(b.relay, b.also);
+    Object.assign(this.saved, { relay: b.relay, also: b.also });
+  }
+
+  /** Another Wi-Fi, a cable, or a lid that was closed: a dead connection looks alive for a while, so ask at once. */
+  private look(): void {
+    if (this.looker) return;
+    const nets = () => (this.o.address ? this.o.address() : [lanAddress(), ...lanAddresses()].join());
+    let last = nets();
+    let at = Date.now();
+    this.looker = setInterval(() => {
+      const slept = Date.now() - at > this.t.lookMs + 10_000;
+      at = Date.now();
+      const now = nets();
+      if (now === last && !slept) return;
+      last = now;
+      this.log(slept ? 'This laptop was asleep' : 'This laptop changed its network');
+      void this.wake();
+    }, this.t.lookMs);
+    this.looker.unref();
   }
 
   private set(link: LinkStatus, text: string): void {
@@ -327,26 +355,30 @@ export class Team extends EventEmitter {
     return !!this.saved.solo && !this.saved.wifi;
   }
 
-  /** This laptop's own addresses, so that one link also works directly for laptops on the same network. */
-  private nearby(): string[] {
-    const relay = this.place?.relay;
-    if (!relay || this.hidden) return [];
+  private get meeting(): string {
+    return this.o.meeting ?? meetingServer();
+  }
+
+  /** The other addresses of this laptop: the direct ones for the same network, and the meeting server when a seat there is coming. */
+  private also(p: Place): string[] {
+    if (!p.relay || this.hidden) return [];
     const ips = this.o.address ? [this.o.address()] : lanAddresses();
-    return ips.slice(0, 3).map((ip) => `ws://${ip}:${relay.port}`);
+    const ways = ips.slice(0, 3).map((ip) => `ws://${ip}:${p.relay!.port}`);
+    if (this.meeting && p.wants && p.via === 'lan' && !p.internet?.failed) ways.push(this.meeting);
+    return [...new Set(ways)].filter((w) => w !== p.pub);
   }
 
   private address = () => (this.hidden ? '127.0.0.1' : (this.o.address ?? lanAddress)());
 
   /**
-   * Cloudflare needs seconds for a new address, and at busy times many minutes. The team stays where it is
-   * until the address works. Resolves when the tunnel runs.
+   * The meeting server is there at once. Without it Cloudflare makes a new address, which takes seconds and at
+   * busy times many minutes. The team stays where it is until then. Resolves when an address is on its way.
    */
   private openTunnel(place: Place): Promise<void> {
     if (!place.tunnel) {
       clearTimeout(place.again);
       place.internet = { ...place.internet, since: place.internet?.since ?? Date.now() };
-      const tunnel: Tunnel = (this.o.tunnel ?? startTunnel)(place.relay!.port, {
-        log: this.log,
+      const on: OnlineEvents = {
         online: (url) => {
           if (place.tunnel !== tunnel || this.place !== place) return;
           Object.assign(place, { pub: url, via: 'tunnel', internet: undefined, tries: 0 });
@@ -354,7 +386,10 @@ export class Team extends EventEmitter {
           void this.publishPlace();
         },
         lost: (why, missing) => place.tunnel === tunnel && this.tunnelLost(place, why, missing),
-      });
+      };
+      const own = (e: OnlineEvents) => (this.o.tunnel ?? startTunnel)(place.relay!.port, { ...e, log: this.log });
+      const links = this.hub!.link;
+      const tunnel: Tunnel = this.meeting ? startOnline(on, (e) => takeSeat(links, this.meeting, e), own) : own(on);
       place.tunnel = tunnel;
       this.showInternet();
     }
@@ -416,7 +451,8 @@ export class Team extends EventEmitter {
     const old = this.place;
     const place = await this.openRelay(online);
     if (this.closed || this.hub !== hub) return this.closePlace(place);
-    this.farewell(place.pub);
+    // Whoever came through the meeting server finds this laptop there again.
+    if (!this.meeting || old?.pub !== this.meeting) this.farewell(place.pub);
     this.place = place;
     this.closeSoon(old);
     hub.link.retarget(place.local);
@@ -438,11 +474,17 @@ export class Team extends EventEmitter {
     if (!this.hub || !this.place) return;
     this.hub.via = this.place.via;
     this.hub.internet = this.place.internet;
-    this.hub.setPublicRelay(this.place.pub);
-    this.saved.relay = this.place.pub;
-    this.saveTeam();
+    this.announce(this.hub, this.place);
     this.set(this.status.link, this.status.text);
     await this.check();
+  }
+
+  /** Tell the team its addresses. */
+  private announce(hub: Hub, place: Place): void {
+    const also = this.also(place);
+    hub.setPublicRelay(place.pub, also);
+    Object.assign(this.saved, { relay: place.pub, also });
+    this.saveTeam();
   }
 
   private closePlace(p?: Place): void {
@@ -454,7 +496,7 @@ export class Team extends EventEmitter {
   }
 
   /** What the others find in git. */
-  private note = (place: Place, epoch: number): Beacon => ({ epoch, hub: this.self, relay: place.pub, ...(place.internet?.since ? { soon: true } : {}), at: Date.now() });
+  private note = (place: Place, epoch: number): Beacon => ({ epoch, hub: this.self, relay: place.pub, also: this.also(place), ...(place.internet?.since ? { soon: true } : {}), at: Date.now() });
 
   /** Write down that this laptop runs the team, then run it. */
   private async becomeHub(place: Place, epoch: number, sha: string, resume?: TeamState, gone?: string): Promise<boolean> {
@@ -466,6 +508,7 @@ export class Team extends EventEmitter {
         ...this.o.hub,
         relay: place.local,
         publicRelay: place.pub,
+        also: this.also(place),
         via: place.via,
         internet: place.internet,
         team: this.saved.team,
@@ -518,28 +561,34 @@ export class Team extends EventEmitter {
     this.checker.unref();
   }
 
-  /** Main laptop: answer challenges, keep the address right, and notice when someone took over. */
-  async check(): Promise<void> {
+  /**
+   * Main laptop: answer challenges, keep the addresses right, and notice when someone took over.
+   * True when git says that this laptop still runs the team.
+   */
+  async check(): Promise<boolean> {
     const hub = this.hub;
-    if (!hub || !this.place) return;
-    if (this.place.via === 'lan' && this.place.relay) {
-      const pub = `ws://${this.address()}:${this.place.relay.port}`;
-      if (pub !== this.place.pub && !pub.includes('127.0.0.1')) {
-        this.place.pub = pub;
-        hub.setPublicRelay(pub);
-        this.saved.relay = pub;
-        this.saveTeam();
-      }
+    const place = this.place;
+    if (!hub || !place) return false;
+    if (place.via === 'lan' && place.relay) {
+      const pub = `ws://${this.address()}:${place.relay.port}`;
+      if (!pub.includes('127.0.0.1')) place.pub = pub;
     }
+    if (place.pub !== hub.publicRelay || String(this.also(place)) !== String(hub.also)) this.announce(hub, place);
     try {
       const now = await this.store().read();
       this.checkedAt = Date.now();
-      if (this.hub !== hub) return;
+      if (this.hub !== hub) return false;
       const b = now.beacon;
-      if (b && (b.epoch > hub.epoch || (b.epoch === hub.epoch && b.hub !== this.self))) return this.stepDown(b);
-      if (!b || b.challenge || b.relay !== this.place.pub || !!b.soon !== !!this.place.internet?.since) await this.store().write(this.note(this.place, hub.epoch), now.sha);
+      if (b && (b.epoch > hub.epoch || (b.epoch === hub.epoch && b.hub !== this.self))) {
+        this.stepDown(b);
+        return false;
+      }
+      const note = this.note(this.place!, hub.epoch);
+      if (!b || b.challenge || String(waysTo(b)) !== String(waysTo(note)) || !!b.soon !== !!note.soon) return await this.store().write(note, now.sha);
+      return true;
     } catch (e) {
       this.log(`Could not reach the git server: ${(e as Error).message.split('\n')[0].slice(0, 160)}`);
+      return false;
     }
   }
 
@@ -566,8 +615,7 @@ export class Team extends EventEmitter {
     this.farewell(b.relay);
     this.dropHub();
     this.set('reconnecting', 'Another laptop runs the team now. Connecting to it');
-    this.agent?.link.retarget(b.relay);
-    this.saved.relay = b.relay;
+    this.follow(b);
     this.saveTeam();
     void this.recover();
   }
@@ -592,26 +640,25 @@ export class Team extends EventEmitter {
   /** The relay gave our seat to another hub that knows the team's token. */
   private async replaced(): Promise<void> {
     const hub = this.hub;
+    // A takeover is written down before the seat is taken. If git names this laptop, the seat is still ours.
     for (let n = 0; n < 15 && this.hub === hub && hub; n++) {
-      await this.check();
+      if (await this.check()) break;
       if (this.hub !== hub) return;
       await sleep(1000);
     }
-    if (this.hub !== hub || !hub || !this.place) return;
-    // Nobody wrote down a takeover, so the seat is still ours.
-    hub.link.retarget(this.place.local);
+    if (this.hub === hub) hub?.link.retake();
   }
 
   /** The relay this hub uses is gone. If it does not come back, open one here. */
   private async relayLost(hub: Hub): Promise<void> {
     while (this.moving && !this.closed) await sleep(100);
-    if (this.closed || this.hub !== hub || hub.link.ready) return;
+    if (this.closed || this.hub !== hub || hub.link.near.ready) return;
     this.moving = true;
     try {
       const end = Date.now() + this.t.graceMs;
       while (Date.now() < end) {
         await sleep(Math.min(500, this.t.graceMs / 4));
-        if (this.closed || this.hub !== hub || hub.link.ready) return;
+        if (this.closed || this.hub !== hub || hub.link.near.ready) return;
       }
       this.log('The meeting point is gone. This laptop opens a new one');
       await this.movePlace(hub, !!this.place?.wants || this.place?.via === 'tunnel');
@@ -630,6 +677,13 @@ export class Team extends EventEmitter {
     const line = s.order.filter((id) => id !== gone && online.has(id));
     const i = line.indexOf(this.self);
     return i < 0 ? line.length : i;
+  }
+
+  /** The link tries all addresses of this note, and does not wait at one that is no longer among them. */
+  private knows(b: Beacon): boolean {
+    const link = this.agent.link;
+    const ways = waysTo(b);
+    return ways.every((w) => link.ways.includes(w)) && (!link.ready || ways.includes(link.url));
   }
 
   private async recover(): Promise<void> {
@@ -655,10 +709,9 @@ export class Team extends EventEmitter {
         }
         if (this.closed || this.hub || this.agent.connected) return;
         const b = now.beacon;
-        if (b && b.hub !== this.self && b.relay !== this.agent.link.url) {
-          this.set('reconnecting', 'The team moved to another laptop. Connecting to it');
-          this.agent.link.retarget(b.relay);
-          this.saved.relay = b.relay;
+        if (b && b.hub !== this.self && !this.knows(b)) {
+          this.set('reconnecting', b.hub === s?.hub ? 'The main laptop has a new address. Connecting to it' : 'The team moved to another laptop. Connecting to it');
+          this.follow(b);
           since = Date.now();
           challengeSeen = undefined;
           continue;
@@ -672,9 +725,9 @@ export class Team extends EventEmitter {
           continue;
         }
 
-        // The relay itself can say that the main laptop is gone. If the relay is silent too, the
-        // fault may be on our side, so ask through git first: a living main laptop will answer.
-        const surely = (this.agent.link.ready && !this.agent.link.hubPresent) || !b || b.hub === this.self;
+        // The relay itself can say that the main laptop is gone. If the relay is silent too, or the main laptop
+        // has other ways to be reached, ask through git first: a living main laptop will answer.
+        const surely = (this.agent.link.ready && !this.agent.link.hubPresent && !b?.also?.length) || !b || b.hub === this.self;
         if (!surely) {
           if (!b.challenge) {
             if (challengeSeen) {
@@ -709,7 +762,7 @@ export class Team extends EventEmitter {
     this.set('taking-over', 'This laptop is taking over the team');
     try {
       // After a handover the old meeting point closes with the old main laptop, unless it is a server.
-      const same = s.via === 'server' ? this.agent.link.ready || (await reachable(s.relay)) : this.agent.link.ready && !handed;
+      const same = s.via === 'server' ? this.agent.link.ready || (await reachable(s.relay)) : s.via === 'lan' && this.agent.link.ready && !handed;
       const place: Place = same ? { local: this.agent.link.url, pub: s.relay, via: s.via, token: s.ownerToken } : await this.openRelay(isOnline(s));
       if (!(await this.becomeHub(place, epoch, sha, s, gone))) {
         this.set('reconnecting', 'Another laptop took over. Connecting to it');
@@ -749,15 +802,21 @@ export class Team extends EventEmitter {
   }
 
   invite(withPasscode = true): string {
-    return makeInvite(this.place?.pub ?? this.agent.state?.relay ?? this.saved.relay, this.saved.team, withPasscode ? this.saved.passcode : undefined, this.nearby());
+    const s = this.agent.state;
+    const [relay, ...also] = this.place ? [this.place.pub, ...this.also(this.place)] : s ? waysTo(s) : [this.saved.relay, ...(this.saved.also ?? [])];
+    // With the meeting server in it, a link sent before "Go online" was pressed works afterwards as well.
+    if (this.meeting && !this.hidden && (this.place ?? s)?.via === 'lan') also.push(this.meeting);
+    return makeInvite(relay, this.saved.team, withPasscode ? this.saved.passcode : undefined, also);
   }
 
   command(c: CrewCommand): Promise<void> {
     return this.agent.command(c);
   }
 
-  /** After the laptop wakes up. */
+  /** After the laptop wakes up, or finds itself in another network. */
   async wake(): Promise<void> {
+    this.agent?.link.nudge();
+    this.hub?.link.nudge();
     if (this.hub) await this.check();
     else if (!this.agent?.connected) void this.recover();
   }
@@ -794,6 +853,7 @@ export class Team extends EventEmitter {
     const last = this.hub?.state() ?? this.agent?.state; // the hub knows best
     if (last?.members.length) await writeJson(join(this.dir, 'state.json'), last).catch(() => {});
     if (this.checker) clearInterval(this.checker);
+    if (this.looker) clearInterval(this.looker);
     this.agent?.close();
     this.hub?.close();
     this.closePlace(this.place);
@@ -803,6 +863,7 @@ export class Team extends EventEmitter {
   cut(): void {
     this.closed = true;
     if (this.checker) clearInterval(this.checker);
+    if (this.looker) clearInterval(this.looker);
     this.agent?.cut();
     this.hub?.cut();
     this.closePlace(this.place);

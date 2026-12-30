@@ -10,7 +10,7 @@ import { DEFAULT_REST_MS, parseReset } from '../src/core/limits.js';
 import { pickName } from '../src/core/names.js';
 import { newTask } from '../src/core/plan.js';
 import { newTeamCode } from '../src/core/protocol.js';
-import { firstAnswering, lanAddresses, whySilent } from '../src/core/net.js';
+import { lanAddresses, whySilent } from '../src/core/net.js';
 import { lookupWith } from '../src/core/lookup.js';
 import { makeInvite, parseInvite } from '../src/core/protocol.js';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -205,13 +205,6 @@ describe('names, usage, tunnel', () => {
   it('names every address of the local network, and no VPN or virtual machine', () => {
     const at = (address: string) => [{ address, family: 'IPv4', internal: false } as any];
     expect(lanAddresses({ utun3: at('10.9.9.9'), vmnet8: at('192.168.99.1'), en0: at('192.168.1.5'), en7: at('10.0.0.7'), lo0: at('127.0.0.1'), en9: at('8.8.8.8') })).toEqual(['192.168.1.5', '10.0.0.7']);
-  });
-
-  it('takes the address that answers, and none when none does', async () => {
-    const probe = async (url: string) => (await new Promise((r) => setTimeout(r, url === 'slow' ? 40 : 5)), url !== 'dead');
-    expect(await firstAnswering(['dead', 'slow', 'fast'], 100, probe)).toBe('fast');
-    expect(await firstAnswering(['dead'], 100, probe)).toBeUndefined();
-    expect(await firstAnswering([], 100, probe)).toBeUndefined();
   });
 
   it('reaches a new tunnel name that the system does not know yet', async () => {

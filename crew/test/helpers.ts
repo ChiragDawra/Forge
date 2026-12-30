@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Agent, type AgentOptions } from '../src/core/agent.js';
@@ -92,3 +93,40 @@ export async function withMock<T>(run: (i: RunInput, original: (i: RunInput) => 
 export const finished = (hub: Hub) => new Promise<void>((r) => hub.once('finished', () => r()));
 
 export const task = (id: string, owns: string[], more: Record<string, unknown> = {}) => ({ id, title: id, prompt: `Do ${id}`, owns, dependsOn: [] as string[], ...more });
+
+/**
+ * A network between a laptop and a relay that can go wrong. "open" lets everything through, "shut" refuses and cuts
+ * what is there, "dead" swallows everything without a word, as when the Wi-Fi changes under a connection.
+ */
+export async function door(port: number) {
+  const pairs = new Set<[Socket, Socket]>();
+  let mode: 'open' | 'shut' | 'dead' = 'open';
+  const server = createServer((c) => {
+    if (mode === 'shut') return void c.destroy();
+    const to = connect(port, '127.0.0.1');
+    const pair: [Socket, Socket] = [c, to];
+    pairs.add(pair);
+    for (const [a, b] of [pair, [to, c]]) {
+      a.on('data', (d) => mode !== 'dead' && b.write(d));
+      a.on('error', () => {});
+      a.on('close', () => {
+        pairs.delete(pair);
+        if (mode !== 'dead') b.destroy();
+      });
+    }
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const cut = () => pairs.forEach((p) => p.forEach((s) => s.destroy()));
+  return {
+    url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    connections: () => pairs.size,
+    set: (m: typeof mode) => {
+      mode = m;
+      if (m === 'shut') cut();
+    },
+    close: () => {
+      cut();
+      server.close();
+    },
+  };
+}
