@@ -3,6 +3,7 @@
 import { EventEmitter } from 'node:events';
 import { WebSocket } from 'ws';
 import { deriveKeys, open, seal, type AgentToHub, type HubToAgent, type RelayIn, type RelayOut, type TeamKeys } from './protocol.js';
+import { lookup } from './lookup.js';
 
 export const heartbeatMs = () => Number(process.env.CREW_HEARTBEAT_MS ?? 10_000);
 const MAX_PAYLOAD = 4 * 1024 * 1024;
@@ -51,7 +52,7 @@ abstract class RelayLink extends EventEmitter {
       let ws: WebSocket;
       try {
         // The Worker finds the team's room by this header before it reads anything.
-        ws = new WebSocket(this.url, { maxPayload: MAX_PAYLOAD, handshakeTimeout: 8000, headers: { 'x-crew-team': this.team } });
+        ws = new WebSocket(this.url, { maxPayload: MAX_PAYLOAD, handshakeTimeout: 8000, headers: { 'x-crew-team': this.team }, lookup });
       } catch (e) {
         return fail(e as Error);
       }

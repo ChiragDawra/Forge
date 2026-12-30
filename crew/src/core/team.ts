@@ -12,7 +12,7 @@ import { crewHome, writeJson, type Profile } from './connectors.js';
 import { createLocalRemote, removeDir, startRemote } from './git.js';
 import { Hub, type HubOptions } from './hub.js';
 import { RelayError } from './link.js';
-import { lanAddress, reachable, sleep, whySilent } from './net.js';
+import { firstAnswering, lanAddress, lanAddresses, reachable, sleep, whySilent } from './net.js';
 import { makeInvite, newPasscode, newTeamCode, normalizeTeamCode, parseInvite, type CrewCommand, type ProviderInfo, type RelayKind, type TeamState } from './protocol.js';
 import { startRelayNear, type RelayHandle } from './relay.js';
 import { startTunnel, type Tunnel } from './tunnel.js';
@@ -50,6 +50,8 @@ export interface TeamOptions extends Pick<AgentOptions, 'approve' | 'mcp' | 'usa
   address?: () => string;
   listen?: string;
   tunnel?: typeof startTunnel;
+  /** How long joining keeps trying before it gives up. */
+  joinMs?: number;
 }
 
 export interface SavedTeam {
@@ -180,15 +182,34 @@ export class Team extends EventEmitter {
   static async join(o: TeamOptions, w: { invite: string } | { relay: string; team: string; passcode: string }): Promise<Team> {
     const i = 'invite' in w ? parseInvite(w.invite) : { relay: w.relay, team: normalizeTeamCode(w.team), pass: w.passcode };
     if (!i.pass) throw new Error('This invite has no passcode in it. Ask the owner for the passcode.');
-    const team = new Team(o, { team: i.team, passcode: i.pass, name: i.team, remote: '', relay: i.relay, host: false, usedAt: Date.now() });
-    try {
-      await team.enter(() => team.startAgent(i.relay));
-    } catch (e) {
-      await team.close();
-      const why = e instanceof RelayError && e.code === 'unreachable' && whySilent(i.relay, (o.address ?? lanAddress)());
-      throw why ? new Error(why) : e;
+    // Every address is tried at once, and again for a while: one slow moment must not end the join.
+    let left = [...new Set([i.relay, ...('also' in i ? (i.also ?? []) : [])])];
+    const until = Date.now() + (o.joinMs ?? 20_000);
+    let refused: unknown;
+    let failed: unknown;
+    for (;;) {
+      const url = await firstAnswering(left);
+      if (url) {
+        const team = new Team(o, { team: i.team, passcode: i.pass, name: i.team, remote: '', relay: url, host: false, usedAt: Date.now() });
+        try {
+          await team.enter(() => team.startAgent(url));
+          return team;
+        } catch (e) {
+          await team.close();
+          if (e instanceof RelayError && e.code === 'unreachable') failed = e;
+          else {
+            // Somebody else's team can sit at the same private address on another network.
+            refused = e;
+            left = left.filter((u) => u !== url);
+          }
+        }
+      }
+      if (!left.length || Date.now() >= until) break;
+      await sleep(1000);
     }
-    return team;
+    if (refused) throw refused;
+    const why = whySilent(i.relay, (o.address ?? lanAddress)());
+    throw why ? new Error(why) : (failed ?? new RelayError(`Could not connect to ${i.relay}: no answer`, 'unreachable'));
   }
 
   /** Connect, and wait until the main laptop has said welcome. */
@@ -304,6 +325,14 @@ export class Team extends EventEmitter {
   /** Nothing outside this laptop may reach the relay. */
   private get hidden(): boolean {
     return !!this.saved.solo && !this.saved.wifi;
+  }
+
+  /** This laptop's own addresses, so that one link also works directly for laptops on the same network. */
+  private nearby(): string[] {
+    const relay = this.place?.relay;
+    if (!relay || this.hidden) return [];
+    const ips = this.o.address ? [this.o.address()] : lanAddresses();
+    return ips.slice(0, 3).map((ip) => `ws://${ip}:${relay.port}`);
   }
 
   private address = () => (this.hidden ? '127.0.0.1' : (this.o.address ?? lanAddress)());
@@ -720,7 +749,7 @@ export class Team extends EventEmitter {
   }
 
   invite(withPasscode = true): string {
-    return makeInvite(this.place?.pub ?? this.agent.state?.relay ?? this.saved.relay, this.saved.team, withPasscode ? this.saved.passcode : undefined);
+    return makeInvite(this.place?.pub ?? this.agent.state?.relay ?? this.saved.relay, this.saved.team, withPasscode ? this.saved.passcode : undefined, this.nearby());
   }
 
   command(c: CrewCommand): Promise<void> {

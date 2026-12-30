@@ -10,7 +10,10 @@ import { DEFAULT_REST_MS, parseReset } from '../src/core/limits.js';
 import { pickName } from '../src/core/names.js';
 import { newTask } from '../src/core/plan.js';
 import { newTeamCode } from '../src/core/protocol.js';
-import { whySilent } from '../src/core/net.js';
+import { firstAnswering, lanAddresses, whySilent } from '../src/core/net.js';
+import { lookupWith } from '../src/core/lookup.js';
+import { makeInvite, parseInvite } from '../src/core/protocol.js';
+import { WebSocket, WebSocketServer } from 'ws';
 import { newName, startTunnel, tunnelUrl, type TunnelEvents } from '../src/core/tunnel.js';
 import { nextMidnight, UsageBook } from '../src/core/usage.js';
 import { makeRemote, sh, tmp } from './helpers.js';
@@ -188,7 +191,45 @@ describe('names, usage, tunnel', () => {
     expect(why('ws://192.168.1.18:7420', '127.0.0.1')).toMatch(/on no network/);
     expect(why('ws://192.168.29.7:7420')).toMatch(/same network.*Is Forge Crew open there\?/);
     expect(why('wss://a-b-c-d.trycloudflare.com')).toMatch(/newest link/);
-    for (const other of ['wss://relay.example.com', 'ws://127.0.0.1:1', 'ws://8.8.8.8:1', 'ws://10.example.com', 'nonsense']) expect(why(other)).toBeUndefined();
+    for (const other of ['wss://relay.example.com', 'ws://8.8.8.8:1', 'ws://10.example.com']) expect(why(other)).toMatch(/^Nobody answers at/);
+    for (const none of ['ws://127.0.0.1:1', 'ws://localhost:1', 'nonsense']) expect(why(none)).toBeUndefined();
+  });
+
+  it('carries further addresses in an invite, and keeps the old form readable', () => {
+    const link = makeInvite('wss://a.example', 'K7QX-M2PD', 'p', ['ws://10.0.0.2:7420', 'wss://a.example', 'ws://10.0.0.2:7420']);
+    expect(parseInvite(link).also).toEqual(['ws://10.0.0.2:7420']);
+    expect(parseInvite(`${link}&also=http%3A%2F%2Fevil`).also).toEqual(['ws://10.0.0.2:7420']);
+    expect(parseInvite(makeInvite('ws://10.0.0.2:7420', 'K7QX-M2PD', 'p'))).not.toHaveProperty('also');
+  });
+
+  it('names every address of the local network, and no VPN or virtual machine', () => {
+    const at = (address: string) => [{ address, family: 'IPv4', internal: false } as any];
+    expect(lanAddresses({ utun3: at('10.9.9.9'), vmnet8: at('192.168.99.1'), en0: at('192.168.1.5'), en7: at('10.0.0.7'), lo0: at('127.0.0.1'), en9: at('8.8.8.8') })).toEqual(['192.168.1.5', '10.0.0.7']);
+  });
+
+  it('takes the address that answers, and none when none does', async () => {
+    const probe = async (url: string) => (await new Promise((r) => setTimeout(r, url === 'slow' ? 40 : 5)), url !== 'dead');
+    expect(await firstAnswering(['dead', 'slow', 'fast'], 100, probe)).toBe('fast');
+    expect(await firstAnswering(['dead'], 100, probe)).toBeUndefined();
+    expect(await firstAnswering([], 100, probe)).toBeUndefined();
+  });
+
+  it('reaches a new tunnel name that the system does not know yet', async () => {
+    const unknown = ((_h: string, _o: unknown, done: (e: Error) => void) => done(Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }))) as any;
+    const asked: string[] = [];
+    const lookup = lookupWith(unknown, async (host) => (asked.push(host), ['127.0.0.1']));
+    const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+    await new Promise((r) => server.once('listening', r));
+    const open = (host: string) =>
+      new Promise<string>((resolve) => {
+        const ws = new WebSocket(`ws://${host}:${(server.address() as { port: number }).port}`, { lookup } as object);
+        ws.on('open', () => (ws.close(), resolve('open')));
+        ws.on('error', (e) => resolve(e.message));
+      });
+    expect(await open('new-name.trycloudflare.com')).toBe('open');
+    expect(await open('new-name.example.com')).toMatch(/ENOTFOUND/);
+    expect(asked).toEqual(['new-name.trycloudflare.com']);
+    server.close();
   });
 
   it('finds the tunnel address and not the API address', () => {

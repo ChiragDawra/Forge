@@ -15,12 +15,14 @@ export function normalizeTeamCode(code: string): string {
 }
 
 /**
- * Invite link: forgecrew://join?relay=<ws url>&team=<code>[&pass=<passcode>]
+ * Invite link: forgecrew://join?relay=<ws url>&team=<code>[&pass=<passcode>][&also=<ws url>...]
  * The passcode is optional in the link so an owner can share code and passcode separately.
  */
-export function makeInvite(relay: string, team: string, passcode?: string): string {
+export function makeInvite(relay: string, team: string, passcode?: string, also: string[] = []): string {
   const q = new URLSearchParams({ relay, team: normalizeTeamCode(team) });
   if (passcode) q.set('pass', passcode);
+  // Other ways to the same team. Versions before 0.1.3 only know `relay`.
+  for (const url of new Set(also)) if (url !== relay) q.append('also', url);
   return `forgecrew://join?${q.toString()}`;
 }
 

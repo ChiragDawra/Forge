@@ -1,8 +1,10 @@
 // The main role moves when its laptop disappears, and never sits in two places.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { connect, createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { lanAddress } from '../src/core/net.js';
+import { makeInvite, parseInvite } from '../src/core/protocol.js';
 import { savedTeams, Team, type TeamOptions } from '../src/core/team.js';
 import type { TunnelEvents } from '../src/core/tunnel.js';
 import { checkout, makeRemote, MOCK, profile, task, tmp, waitFor, withMock } from './helpers.js';
@@ -17,7 +19,7 @@ const keep = (t: Team) => (open.push(t), t);
 // that is long enough for a computer where every git command takes half a second.
 const timings = { checkMs: 250, pollMs: 100, graceMs: 300, stepMs: 10_000, challengeMs: 900 };
 const options = (name: string, more: Partial<TeamOptions> = {}): TeamOptions => ({
-  profile: profile(name), providers: MOCK, approve: async () => true, home: tmp(`home-${name}-`), port: 0, listen: '127.0.0.1', address: () => '127.0.0.1', timings, hub: { graceMs: 600, retryMs: 100 }, saveMs: 200, boxMs: 50, ...more,
+  profile: profile(name), providers: MOCK, approve: async () => true, home: tmp(`home-${name}-`), port: 0, listen: '127.0.0.1', address: () => '127.0.0.1', timings, hub: { graceMs: 600, retryMs: 100 }, saveMs: 200, boxMs: 50, joinMs: 500, ...more,
 });
 
 async function three(own: Partial<typeof timings> = {}, graceMs = 600) {
@@ -276,6 +278,48 @@ describe('going online', () => {
     const mine = lanAddress();
     if (mine.startsWith('127.')) return;
     await expect(Team.join(options('Eve', { address: () => mine }), { relay: `ws://${mine}:9`, team: 'K7QX-M2PD', passcode: 'x' })).rejects.toThrow(/Go online/);
+  });
+});
+
+describe('joining', () => {
+  const link = (t: Team, relay: string, ...also: string[]) => makeInvite(relay, t.code, t.passcode, also);
+  const hosted = async (name: string, more: Partial<TeamOptions> = {}) => keep(await Team.host(options(name, more), { name: 'Shop', remote: makeRemote().remote }));
+
+  it('puts the direct address into the link of an online team, and uses it when the internet one is silent', async () => {
+    const { all, tunnel } = fakeTunnels();
+    const asha = keep(await Team.host(options('Asha', { tunnel }), { name: 'Shop', remote: makeRemote().remote, online: true }));
+    all[0].on.online('ws://127.0.0.1:1'); // an internet address this laptop cannot reach
+    expect(parseInvite(asha.invite())).toMatchObject({ relay: 'ws://127.0.0.1:1', also: [`ws://127.0.0.1:${all[0].port}`] });
+    const ben = keep(await Team.join(options('Ben'), { invite: asha.invite() }));
+    await waitFor(() => ben.agent.connected && asha.hub!.members.size === 2);
+  });
+
+  it('keeps trying through a bad moment instead of giving up at once', async () => {
+    const asha = await hosted('Asha');
+    const port = Number(new URL(parseInvite(asha.invite()).relay).port);
+    let up = false;
+    const door = createServer((c) => {
+      if (!up) return void c.destroy();
+      const to = connect(port, '127.0.0.1');
+      c.pipe(to).pipe(c);
+      c.on('error', () => to.destroy());
+      to.on('error', () => c.destroy());
+    });
+    await new Promise<void>((r) => door.listen(0, '127.0.0.1', r));
+    setTimeout(() => (up = true), 1500).unref();
+    const started = Date.now();
+    const ben = keep(await Team.join(options('Ben', { joinMs: 15_000 }), { invite: link(asha, `ws://127.0.0.1:${(door.address() as AddressInfo).port}`) }));
+    expect(Date.now() - started).toBeGreaterThan(1400);
+    await waitFor(() => ben.agent.connected);
+    await ben.close();
+    door.close();
+  });
+
+  it('passes over another team that sits at the same address', async () => {
+    const [asha, stranger] = [await hosted('Asha'), await hosted('Sam')];
+    const ben = keep(await Team.join(options('Ben'), { invite: link(asha, parseInvite(stranger.invite()).relay, parseInvite(asha.invite()).relay) }));
+    await waitFor(() => asha.hub!.members.size === 2);
+    expect([ben.code, stranger.hub!.members.size]).toEqual([asha.code, 1]);
   });
 });
 

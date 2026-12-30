@@ -416,7 +416,7 @@ export function open<T>(key: Buffer, data: string): T {
   return JSON.parse(text) as T;
 }
 
-export function parseInvite(link: string): { relay: string; team: string; pass?: string } {
+export function parseInvite(link: string): { relay: string; team: string; pass?: string; also?: string[] } {
   let u: URL;
   try {
     u = new URL(link.trim());
@@ -428,5 +428,6 @@ export function parseInvite(link: string): { relay: string; team: string; pass?:
   const team = u.searchParams.get('team');
   if (!relay || !team) throw new Error('The invite link is missing the address or team code.');
   if (!/^wss?:\/\//.test(relay)) throw new Error('The address in the invite link must start with ws:// or wss://.');
-  return { relay, team: normalizeTeamCode(team), pass: u.searchParams.get('pass') ?? undefined };
+  const also = u.searchParams.getAll('also').filter((a) => /^wss?:\/\//.test(a)).slice(0, 4);
+  return { relay, team: normalizeTeamCode(team), pass: u.searchParams.get('pass') ?? undefined, ...(also.length ? { also } : {}) };
 }

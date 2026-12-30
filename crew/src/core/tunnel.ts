@@ -1,8 +1,8 @@
 // Lets people on other networks join: a free Cloudflare quick tunnel to the relay on this
 // laptop. It needs the `cloudflared` program, no account, and carries only ciphertext.
 import spawn from 'cross-spawn';
-import { Resolver } from 'node:dns/promises';
 import { childEnv, killTree, version } from './drivers/spawn.js';
+import { askHttps, askOwners, type Ask } from './lookup.js';
 import { reachable, sleep } from './net.js';
 
 export interface Tunnel {
@@ -25,9 +25,6 @@ const MISSING = 'Going online needs the free program "cloudflared". Install it, 
 
 /** The address in cloudflared's log, if this text has it. */
 export const tunnelUrl = (log: string) => log.match(/https:\/\/(?!api\.)([a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com)/)?.[1];
-
-/** Asks for the addresses of a name. An empty list, ENOTFOUND or ENODATA mean "not yet"; other errors mean nobody answered. */
-type Ask = (host: string) => Promise<string[]>;
 
 /**
  * Waits until a new name exists, and returns its addresses. That takes seconds or, when Cloudflare is busy,
@@ -54,33 +51,6 @@ export async function newName(host: string, gone: () => boolean, ask: Ask[] = [a
   }
   return [];
 }
-
-/**
- * Cloudflare's own name servers know a new name first. Any other server that is asked too early
- * remembers for a minute that there is no such name, and a laptop may remember it for longer.
- */
-function askOwners(): Ask {
-  const by = (servers: string[]) => {
-    const dns = new Resolver({ timeout: 1500, tries: 1 });
-    dns.setServers(servers);
-    return dns;
-  };
-  let owners: Resolver | undefined;
-  return async (host) => {
-    if (!owners) {
-      const open = by(['1.1.1.1', '8.8.8.8']);
-      owners = by((await Promise.all((await open.resolveNs('trycloudflare.com')).map((n) => open.resolve4(n)))).flat());
-    }
-    return owners.resolve4(host);
-  };
-}
-
-/** For networks that answer name questions themselves or let none out. */
-const askHttps: Ask = async (host) => {
-  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${host}&type=A`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(4000) });
-  const { Answer = [] } = (await r.json()) as { Answer?: { type: number; data: string }[] };
-  return Answer.filter((a) => a.type === 1).map((a) => a.data);
-};
 
 /**
  * One new address may work after two minutes while another, opened before it, does not within a quarter of an hour.
