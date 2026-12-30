@@ -56,6 +56,8 @@ No check uses an AI tool or tokens. `npm test` takes about a minute, `npm run sm
 | Terminal | `cli` | The `crew` command as a program of its own |
 | Losing the main laptop | `team`, and the beacon part of `core` | Kills the hub, or hub and relay, at chosen moments. The next laptop leads, work goes on, only one wins |
 | Relay | `relay`, `relay-contract`, `relay-worker` | One set of tests for both relays, the built-in one and the Cloudflare one |
+| Connections | `link`, `meeting` | Several addresses, some dead or silent; joining while work runs; going online; a sleeping laptop; a server that breaks. `meeting` runs against both relays |
+| Everything at once | `chaos` | Four laptops, later eight, and twelve tasks. Laptops join, connections break, the meeting server disappears and the main laptop dies, in an order drawn from a number. At the end every task has to be merged. `CREW_CHAOS=20 CREW_CHAOS_FROM=500` tries twenty other orders |
 | App without a window | `session` | Create, join, approve, practice run, return, settings |
 | Simulation | `sim` | Places, bricks, robots, messages, reduced motion. Logic only, no pictures |
 | Real app | `scripts/drive-app.mjs` | A practice run; two copies as two laptops, joined by link; phone access; a hard kill of the main one; a clean close |
@@ -113,7 +115,18 @@ Version 0.1.2, 30 December 2026:
 | Going online on Ubuntu 24.04, installed app | passed: the address worked after 605 s, the page opened through it, and the other copy led 32 s after the main one was killed |
 | An invite for another network | after 8 s the message names both networks and says what to do |
 
-One of three runs of the same code failed at first: with 15 workers on one laptop, one of 20 tasks was done twice. Everything was merged. It passed when repeated, and 19 more times on a Mac, so the cause is not proven. See number 9 of the [next steps](09-IMPROVEMENT-PLAN.md).
+Version 0.1.3, 30 December 2026, on one Mac:
+
+| Check | Result |
+|---|---|
+| `npm test`, run in parts | passed |
+| `npm test` in `relay-worker/`, the Cloudflare relay on its local system | 16 passed |
+| Joining over the Mac's own Wi-Fi address | 10 to 17 ms one after the other, 34 to 51 ms for eight at once |
+| Going online through the Cloudflare relay on its local system | 0.25 s. Over the internet it was not measured, because the relay is not deployed yet |
+| Six copies of the `crew` program, 14 tasks: four join at once, one more during the work, then the main one is killed | nobody lost the connection when others joined; the next one led after 31.5 to 31.7 s; all 14 files in git. Same result through the Cloudflare relay |
+| `chaos` | led to numbers 17 to 21 of the [improvement plan](09-IMPROVEMENT-PLAN.md). After the last fix 12 orders in a row passed |
+
+About 0.1.2: one of three runs of the same code failed at first: with 15 workers on one laptop, one of 20 tasks was done twice. Everything was merged. It passed when repeated, and 19 more times on a Mac, so the cause is not proven. See number 9 of the [next steps](09-IMPROVEMENT-PLAN.md).
 
 ## Not tested
 

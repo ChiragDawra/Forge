@@ -117,6 +117,8 @@ In the terminal, `host` and `solo` start tasks on your own laptop without asking
 
 Whichever you choose, only encrypted messages pass through. The code goes through git.
 
+**One link for everybody.** The invite link holds every address of the main laptop. The app tries them all at once, takes the first that answers, and keeps trying for 20 seconds when nobody does. Joining takes well under a second when the main laptop can be reached, and it does not disturb the people who are already there. When the main laptop gets a new address, or somebody changes the Wi-Fi, the laptops find each other again by themselves.
+
 **Same network.** Some guest networks do not let laptops talk to each other. If joining fails, use a phone's hotspot or go online. macOS asks once whether the app may use the local network: allow it.
 
 **Online.** Install `cloudflared` on the laptop that runs the team:
@@ -130,6 +132,8 @@ winget install Cloudflare.cloudflared
 ```
 
 Then choose "Online", or press "Go online" under Invite or Phone later. The team starts at once, and the address follows: within a minute on good days, but at the end of December 2026 it took between 2 and 17 minutes, because Cloudflare publishes new addresses late. The app waits in the background, and the new link appears under Invite. Until then the link works on your own network only. The address is a new one each time. Cloudflare offers these [quick tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for tests and development, without any promise that they stay up. Install it on a second laptop too, in case the main one drops out.
+
+People on the main laptop's Wi-Fi stay connected directly while the team is online, so a slow tunnel does not slow them down. For an address that is there at once and does not change, use a meeting server of your own.
 
 **Your own meeting server on Cloudflare:**
 
@@ -150,7 +154,7 @@ docker run -p 7420:7420 forge-crew-relay
 
 Put it behind HTTPS and use its `wss://` address. The image was not built or tried yet.
 
-With a meeting server of your own, the team's address stays the same when the main laptop changes. It also serves the phone page.
+With a meeting server of your own, the team is reachable from anywhere from the first moment, and its address stays the same when the main laptop changes. It also serves the phone page. The server sees the team code, the names of the laptops and their internet addresses, but never what they say to each other.
 
 A team can have up to 64 laptops and phones connected. The app is made for teams of up to 15 people.
 
@@ -306,6 +310,6 @@ These parts are written, and partly tested in pieces, but nobody has used them f
 - Windows and Linux by hand. On GitHub's computers the installers were installed and the app then ran with practice agents: Windows, Ubuntu, AppImage, and Macs with Apple and Intel chips. The questions a system asks at the first start were not seen there.
 - Gemini CLI. Codex and Antigravity ran real single tasks, not in a team.
 - Signing in on the website. It is online and reaches a team over the internet, but nobody has typed a password there yet.
-- The meeting server on Cloudflare, and the Docker image. The Cloudflare one passed its tests on a local copy of their system.
+- The meeting server on Cloudflare, and the Docker image. The Cloudflare one passed its tests on a local copy of their system, with teams that joined, worked and lost their main laptop.
 
 Try your setup the day before a hackathon: all laptops, one small goal, and close one lid. All results are in the [build and test plan](docs/08-BUILD-AND-TEST-PLAN.md).

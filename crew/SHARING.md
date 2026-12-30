@@ -18,7 +18,7 @@ The workflow in `.github/workflows/crew.yml` builds the installers for all three
 2. Set a tag that starts with `crew-v`. The number should be the `version` in `crew/package.json`:
 
 ```bash
-git tag crew-v0.1.2 && git push origin crew-v0.1.2
+git tag crew-v0.1.3 && git push origin crew-v0.1.3
 ```
 
 3. Open the repository on GitHub, then **Actions**. Wait until the run is green.

@@ -182,6 +182,16 @@ If no worker is free and a laptop is under its limit, the hub hires one there. H
 | Only the relay | main laptop loses its own connection | It opens a new relay after 6 s and publishes the address. The others follow. |
 | Git remote | push or fetch fails | Work continues locally; pushes and merges are tried again every few seconds. |
 
+### Connections
+
+| Rule | Why |
+|---|---|
+| Invite, state and beacon carry every address of the main laptop: Wi-Fi, other network cards, tunnel or meeting server | One link works nearby and far away |
+| A laptop dials all of them at once. Addresses on the same network get a head start of 0.2 s | The nearest way wins, and a dead address costs no time |
+| An address that refuses is tried again every 0.7 s while another one is still silent. Later tries are at most 4 s apart | One dead address cannot hold back a good one |
+| Once online, the main laptop has two seats: its own relay for the Wi-Fi, and one at the tunnel or meeting server | Going online, or losing the internet, does not touch the people nearby |
+| Every 2 s a laptop looks whether its network changed or it was asleep, and if so asks for a sign of life at once | A dead connection looks alive for up to 25 s |
+
 ## 7. Electing a new main laptop
 
 Every snapshot lists a succession order: owner first, then members by join time. Laptops that were offline are skipped. All laptops hold the snapshot, so they agree on the order without talking.
@@ -209,9 +219,15 @@ Git's compare-and-swap push (`--force-with-lease` with the exact old value) is t
 
 **Stepping down.** Before a merge the hub makes sure the beacon still names it, unless it looked within the last seconds. If it finds a newer epoch it becomes a member. An owner whose Wi-Fi died for ten minutes therefore returns as a member. The owner can take the role back: click a laptop, "Make it the main laptop".
 
+**What the old one knew.** The next in line may have been cut off for a while and know less than others. Three things keep work from getting lost or done twice:
+
+1. Everybody says which state they have seen last. If somebody has a newer one, the new main laptop asks for it and goes on from there.
+2. Git tells the rest. The commit with the plan and every merge carry a line that names the team, the run and the task (`Crew-Plan`, `Crew-Task`). So a plan that had just started, or a merge nobody heard of, is found.
+3. The new main laptop hands out nothing until everybody has said what they are working on, for 3 seconds at most.
+
 **Leaving in good order.** Closing the app or pressing Leave saves the work and passes the role on first, so the others do not wait for the timers.
 
-**Measured:** 31 seconds from killing the main app, with its relay, to the other copy leading, on one computer. A team that was online does not take longer: the new main laptop leads at its local address first and opens a tunnel in the background. The beacon says that an internet address is on its way (`soon`), and laptops elsewhere come back when it is there.
+**Measured:** 31 to 32 seconds from killing the main app, with its relay, to the next copy leading, with up to six copies on one computer. The others were back within two seconds after that. A team that was online does not take longer: the new main laptop leads at its local address first and opens a tunnel in the background. The beacon says that an internet address is on its way (`soon`), and laptops elsewhere come back when it is there.
 
 Limits of this design:
 

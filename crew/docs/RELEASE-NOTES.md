@@ -1,13 +1,13 @@
 One Captain plans, and every teammate's laptop builds its part with the AI coding tools that person already has.
 
-**New in 0.1.2**
+**New in 0.1.3: connections that hold**
 
-- "Go online" no longer gives up. Cloudflare sometimes needs ten minutes or more to make a new internet address work. The app now waits for it in the background, tries a second and a third address when the first takes long, the team goes on working, and the new invite link appears by itself.
-- The invite window says clearly when a link works on your Wi-Fi only.
-- When joining fails, the message says why, for example that the two laptops are on different networks, and what to do.
-- When the main laptop of an online team disappears, the next one takes over in about half a minute instead of a minute and a half.
-- Safer: a laptop runs no hooks or settings out of the team's repository, and asks its person before planning for somebody else, unless they chose "Always allow".
-- Codex is found when only its VS Code extension is installed.
+- One invite link works nearby and far away. It holds every address of the team, and the app takes the first that answers.
+- Joining keeps trying for 20 seconds, so it does not matter who opens the app first. Nobody else notices when somebody joins.
+- Changed the Wi-Fi, or opened the lid? The laptop finds its team again by itself.
+- When a team goes online, people on the same Wi-Fi stay connected directly.
+- When the main laptop dies at a bad moment, the next one learns from the others and from git what it missed, so finished work is not lost and not given out again.
+- With a meeting server of your own, a team is reachable from anywhere at once. Without one, "Go online" uses a free Cloudflare tunnel, whose address can take minutes. The app waits for it in the background.
 
 **Which file?**
 
