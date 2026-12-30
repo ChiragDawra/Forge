@@ -61,8 +61,8 @@ Installers are not signed, so macOS and Windows ask once whether to open them.
 | Codex | real single runs: files, commands, team tools, structured answers. Not yet in a team |
 | Gemini CLI | not run yet |
 | Big teams | 15 laptops with 60 workers, and one laptop with 15, with practice agents on one Mac |
-| Go online, phone page | through a real Cloudflare tunnel, in a phone-sized browser window. Not yet on a real phone. A new address took between 2 and 17 minutes on 30 December 2026 |
-| Installers of 0.1.2 | installed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/52795193368), on Windows and Ubuntu also over 0.1.1, then a run with practice agents: Mac with Apple and Intel chip, Windows, Ubuntu 24.04 and 26.04, AppImage |
+| Go online, phone page | through a real Cloudflare tunnel, in a phone-sized browser window. Not yet on a real phone. A new address took between 2 and 17 minutes on 30 December 2026, and once did not come within 15 |
+| Installers of 0.1.3 | installed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/52817221782), on Windows and Ubuntu also over 0.1.2, then a run with practice agents: Mac with Apple and Intel chip, Windows, Ubuntu 24.04 and 26.04, AppImage |
 | Windows, Linux, Mac | tests and a run of the real app with practice agents passed on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/51910945874). Nobody has used it by hand on Windows or Linux yet |
 | [Website for phones](https://forge-ebon-eta.vercel.app) | runs on Vercel, the same files as a build here, and it reached a meeting point over the internet. Nobody has signed in there yet |
 | Relay on Cloudflare, Docker image | not deployed yet; page and relay were checked locally |

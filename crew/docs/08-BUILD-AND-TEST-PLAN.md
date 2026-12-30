@@ -115,11 +115,15 @@ Version 0.1.2, 30 December 2026:
 | Going online on Ubuntu 24.04, installed app | passed: the address worked after 605 s, the page opened through it, and the other copy led 32 s after the main one was killed |
 | An invite for another network | after 8 s the message names both networks and says what to do |
 
-Version 0.1.3, 30 December 2026, on one Mac:
+Version 0.1.3, 30 and 31 December 2026. Everything without a link ran on one Mac:
 
 | Check | Result |
 |---|---|
-| `npm test`, run in parts | passed |
+| `npm test` on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/52815403561) | 253 passed on macOS and Linux, 242 on Windows |
+| `npm run smoke` there, app from source | passed. The other copy led 30.4 to 33.6 s after the main one was killed |
+| [Installed from the files of the release](https://github.com/ChiragDawra/Forge/actions/runs/52817221782), then the app run | passed: dmg on both chips, exe, deb on Ubuntu 24.04 and 26.04, AppImage |
+| Installed over 0.1.2 | passed on Windows and Ubuntu 24.04; the folder with settings and teams stayed as it was |
+| Going online there through a free Cloudflare tunnel | no address within 15 minutes, when the check gave up. On the same night Cloudflare's own program alone, without the app, had none after 9 minutes |
 | `npm test` in `relay-worker/`, the Cloudflare relay on its local system | 16 passed |
 | Joining over the Mac's own Wi-Fi address | 10 to 17 ms one after the other, 34 to 51 ms for eight at once |
 | Going online through the Cloudflare relay on its local system | 0.25 s. Over the internet it was not measured, because the relay is not deployed yet |
