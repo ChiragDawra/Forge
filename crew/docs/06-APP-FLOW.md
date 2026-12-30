@@ -123,6 +123,8 @@ The owner gives the goal, starts, pauses, stops, and changes tasks and the Capta
 | No AI tool found | "No AI tool found on this laptop. Install one, sign in once, then press Check again." |
 | Cannot push | "This laptop can read the repository but not push to it. Ask the owner to add you on GitHub, then press Check again." |
 | Wrong passcode, or the team is closed | "The team code or passcode is wrong, or the team is not open right now." |
+| Going online | "Getting an internet address from Cloudflare. The new link appears here." |
+| Invite for another network | "This link works only on the owner's own network (192.168.1.x). This laptop is on another one (192.168.29.x). Join the same Wi-Fi, or ask the owner to press "Go online" under Invite and to send you the new link." |
 | The relay does not answer | "The team did not answer. Ask the owner whether their app is open." |
 | Nobody online but you | "You can start alone. Teammates can join while work is running." |
 | All providers resting | "Every AI tool on the team is resting. The next one is back at 21:00." |

@@ -6,7 +6,7 @@ One Captain plans, and every teammate's laptop builds its part with the AI codin
 - The invite window says clearly when a link works on your Wi-Fi only.
 - When joining fails, the message says why, for example that the two laptops are on different networks, and what to do.
 - When the main laptop of an online team disappears, the next one takes over in about half a minute instead of a minute and a half.
-- Safer: a laptop runs no hooks or settings out of the team's repository, and always asks its person before planning for somebody else.
+- Safer: a laptop runs no hooks or settings out of the team's repository, and asks its person before planning for somebody else, unless they chose "Always allow".
 - Codex is found when only its VS Code extension is installed.
 
 **Which file?**
