@@ -85,6 +85,7 @@ function onTeam(view: TeamView | null): void {
   }
   if (!before || before.code !== view.code) world.clear();
   world.update(view);
+  if (before?.code === view.code && before.state.via === 'lan' && view.state.via === 'tunnel') toast('The team is online. The invite link works from anywhere now.');
   set({ view, screen: 'team', ...(view.state.plan && !before?.state.plan ? { planHidden: false } : {}) });
 }
 

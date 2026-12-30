@@ -209,7 +209,7 @@ export class Demo implements CrewBridge {
   private view(): TeamView {
     return {
       state: structuredClone(this.s), me: 'asha', status: { link: 'online', text: 'Your laptop runs the team.', host: this.s.hub === 'asha', via: 'lan' },
-      code: this.s.team, passcode: 'lantern-42', invite: 'forgecrew://join?relay=ws%3A%2F%2F192.168.1.20%3A4820&team=DEMO-CREW&pass=lantern-42', solo: false, practice: false, demo: true,
+      code: this.s.team, passcode: 'lantern-42', invite: `forgecrew://join?relay=${encodeURIComponent(this.s.relay)}&team=DEMO-CREW&pass=lantern-42`, solo: false, practice: false, demo: true,
       brief: [this.s.ledger.contracts, ...this.s.ledger.entries.map((e) => `- ${e.text} (${e.by})`)].join('\n'), history: [...this.history],
     };
   }
@@ -551,8 +551,13 @@ export class Demo implements CrewBridge {
   }
   current = async () => ({ view: this.timer ? this.view() : null, asks: this.asks });
   async goOnline(): Promise<void> {
-    this.s.via = 'tunnel';
+    if (this.s.via === 'tunnel' || this.s.internet) return;
+    this.s.internet = { since: Date.now() };
     this.push();
+    setTimeout(() => {
+      Object.assign(this.s, { via: 'tunnel', relay: 'wss://demo-crew.trycloudflare.com', internet: undefined });
+      this.push();
+    }, 6000);
   }
   openWifi = async () => {};
   private phone = false;

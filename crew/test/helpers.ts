@@ -36,9 +36,9 @@ export function checkout(root: string, remote: string, branch = 'crew/integratio
   return dir;
 }
 
-export const waitFor = async (cond: () => boolean, ms = 20000, what = '') => {
+export const waitFor = async (cond: () => boolean | Promise<boolean>, ms = 20000, what = '') => {
   const t = Date.now();
-  while (!cond()) {
+  while (!(await cond())) {
     if (Date.now() - t > ms) throw new Error(`timed out waiting for ${what || cond.toString().slice(0, 200)}`);
     await new Promise((r) => setTimeout(r, 25));
   }

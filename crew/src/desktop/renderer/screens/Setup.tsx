@@ -76,14 +76,14 @@ function Create({ boot }: { boot: Boot }) {
       {!alone && (
         <fieldset className="choice">
           <legend>How do the laptops reach each other?</legend>
-          <Radio name="net" checked={connect === 'lan'} onChange={() => setConnect('lan')} title="Same network" text="Everybody is on this Wi-Fi." />
+          <Radio name="net" checked={connect === 'lan'} onChange={() => setConnect('lan')} title="Same network" text="Everybody sits on this Wi-Fi. The invite link works nowhere else." />
           <Radio
             name="net"
             checked={connect === 'online'}
             disabled={!boot.tunnel}
             onChange={() => setConnect('online')}
             title="Online"
-            text={boot.tunnel ? 'From anywhere, through a free Cloudflare tunnel that starts on this laptop.' : 'Needs cloudflared, which is free and needs no account. Install it, then press Check again on the first screen.'}
+            text={boot.tunnel ? 'From anywhere, through a free Cloudflare tunnel that starts on this laptop. The team can start at once; the link for others follows, mostly within a minute.' : 'Needs cloudflared, which is free and needs no account. Install it, then press Check again on the first screen.'}
           />
           <Radio name="net" checked={connect === 'server'} onChange={() => setConnect('server')} title="Your own meeting server" text="For groups that run the relay from the guide." />
           {connect === 'server' && (

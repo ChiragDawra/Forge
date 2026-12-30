@@ -9,6 +9,7 @@ import { attempt, leaveTeam, set, setTheme, toast, useRoom, useStore } from '../
 import { SimCanvas } from '../sim/SimCanvas.js';
 import { canSteer, CaptainPick, clock, colorOf, Copy, Do, Modal, nameOf, plural, Provider, shownTasks } from '../ui.js';
 import { Board } from './Board.js';
+import { GoOnline } from './Online.js';
 import { PlanReview } from './PlanReview.js';
 import { Side } from './Side.js';
 
@@ -423,11 +424,20 @@ function Invite({ view }: { view: TeamView }) {
   const local = state.via === 'lan';
   return (
     <Modal title="Invite people" onClose={close}>
-      <p>Send this link to your teammates. Opening it starts Forge Crew on their laptop.</p>
+      {local ? (
+        <div className={state.internet?.since ? 'note' : 'note bad'}>
+          <p>
+            <b>This link works only for laptops on this Wi-Fi.</b> For people anywhere else, go online first and send the new link.
+          </p>
+          <GoOnline view={view} tunnel={!!tunnel} then="The new link appears here." />
+        </div>
+      ) : (
+        <p>Send this link to your teammates. Opening it starts Forge Crew on their laptop.</p>
+      )}
       <p className="cmd">
         <code>{view.invite}</code>
-        <Copy className="btn main" text={view.invite}>
-          Copy link
+        <Copy className={local ? 'btn' : 'btn main'} text={view.invite}>
+          {local ? 'Copy link for this Wi-Fi' : 'Copy link'}
         </Copy>
       </p>
       <dl className="facts">
@@ -445,24 +455,7 @@ function Invite({ view }: { view: TeamView }) {
         </dd>
       </dl>
       <p className="note">Anybody with the link can join and send tasks to your AI tools, so share it only with your team. They also need to be allowed to push to {state.remote.startsWith('http') || state.remote.includes('@') ? <code>{state.remote.replace(/\/\/[^@/]*@/, '//')}</code> : 'the repository'}.</p>
-      {local ? (
-        <div className="note">
-          <p>Right now the link works on this network only.</p>
-          {view.status.host &&
-            (tunnel ? (
-              <>
-                <Do run={() => crew.goOnline()} done="The team is online. Copy the new link.">
-                  Go online
-                </Do>
-                <small>This can take a minute.</small>
-              </>
-            ) : (
-              <p>To invite people elsewhere, install cloudflared (free, no account), then come back here.</p>
-            ))}
-        </div>
-      ) : (
-        <p className="note">The link works from anywhere{state.via === 'tunnel' ? ' while a main laptop is open' : ''}.</p>
-      )}
+      {!local && <p className="note">The link works from anywhere{state.via === 'tunnel' ? ' while a main laptop is open. It changes when the main laptop does' : ''}.</p>}
     </Modal>
   );
 }

@@ -10,7 +10,8 @@ import { DEFAULT_REST_MS, parseReset } from '../src/core/limits.js';
 import { pickName } from '../src/core/names.js';
 import { newTask } from '../src/core/plan.js';
 import { newTeamCode } from '../src/core/protocol.js';
-import { newName, tunnelUrl } from '../src/core/tunnel.js';
+import { whySilent } from '../src/core/net.js';
+import { newName, startTunnel, tunnelUrl } from '../src/core/tunnel.js';
 import { nextMidnight, UsageBook } from '../src/core/usage.js';
 import { makeRemote, sh, tmp } from './helpers.js';
 
@@ -108,20 +109,58 @@ describe('names, usage, tunnel', () => {
     expect(new Date(nextMidnight()).getHours()).toBe(0);
   });
 
-  it('waits until the name of a new tunnel exists, and gives up asking where that is not allowed', async () => {
-    const waits = { again: 1, blind: 30, all: 500 };
+  it('waits until the name of a new tunnel exists, and asks another way where the first is not allowed', async () => {
+    const waits = { again: 1, later: 1, all: 400 };
     const error = (code: string) => Object.assign(new Error(code), { code });
+    const silent = async () => Promise.reject(error('ETIMEOUT'));
     let n = 0;
     const late = async () => {
       if (++n < 6) throw error('ENOTFOUND');
       return ['104.16.0.1'];
     };
-    expect(await newName('x.trycloudflare.com', () => false, late, waits)).toEqual(['104.16.0.1']);
+    expect(await newName('x.trycloudflare.com', () => false, [late], waits)).toEqual(['104.16.0.1']);
     expect(n).toBe(6);
-    const start = Date.now();
-    expect(await newName('x.trycloudflare.com', () => false, async () => Promise.reject(error('ETIMEOUT')), waits)).toEqual([]);
-    expect(Date.now() - start).toBeGreaterThanOrEqual(28);
-    expect(await newName('x.trycloudflare.com', () => true, late, waits)).toEqual([]);
+    // "Not yet" is an answer, however often it comes, so it must not lead to the next way.
+    n = 0;
+    const never = async () => Promise.reject(error('ENOTFOUND'));
+    expect(await newName('x.trycloudflare.com', () => false, [never, late], { ...waits, all: 40 })).toEqual([]);
+    expect(n).toBe(0);
+    let empty = 0;
+    const https = async () => (++empty < 3 ? [] : ['104.16.0.2']);
+    expect(await newName('x.trycloudflare.com', () => false, [silent, https], waits)).toEqual(['104.16.0.2']);
+    expect(await newName('x.trycloudflare.com', () => false, [silent, silent], waits)).toEqual([]);
+    expect(await newName('x.trycloudflare.com', () => true, [late], waits)).toEqual([]);
+  });
+
+  it('says why the program for going online does not run', async () => {
+    const path = process.env.PATH;
+    const start = () => new Promise<{ why: string; missing: boolean; error: string }>((done) => {
+      const t = startTunnel(1, { online: () => {}, lost: (why, missing) => void t.started.catch((e: Error) => done({ why, missing, error: e.message })) });
+    });
+    const dir = tmp();
+    try {
+      process.env.PATH = dir;
+      const none = await start();
+      expect(none).toMatchObject({ missing: true, error: none.why });
+      expect(none.why).toMatch(/brew install cloudflared/);
+      if (process.platform === 'win32') return;
+      const fake = (text: string) => writeFileSync(join(dir, 'cloudflared'), `#!/bin/sh\necho "${text}" >&2\nexit 1\n`, { mode: 0o755 });
+      fake('quick tunnel provisioning failed with status 429: [10000] Tunnelstore request failed');
+      expect(await start()).toMatchObject({ missing: false, why: expect.stringMatching(/no new addresses/) });
+      fake('dial tcp: no route to host');
+      expect(await start()).toMatchObject({ missing: false, why: expect.stringMatching(/internet connection/) });
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+
+  it('explains an invite that nobody answers', () => {
+    const why = (relay: string, mine = '192.168.29.185') => whySilent(relay, mine);
+    expect(why('ws://192.168.1.18:7420')).toMatch(/only on the owner's own network \(192\.168\.1\.x\).*another one \(192\.168\.29\.x\).*Go online/);
+    expect(why('ws://192.168.1.18:7420', '127.0.0.1')).toMatch(/on no network/);
+    expect(why('ws://192.168.29.7:7420')).toMatch(/same network.*Is Forge Crew open there\?/);
+    expect(why('wss://a-b-c-d.trycloudflare.com')).toMatch(/newest link/);
+    for (const other of ['wss://relay.example.com', 'ws://127.0.0.1:1', 'ws://8.8.8.8:1', 'ws://10.example.com', 'nonsense']) expect(why(other)).toBeUndefined();
   });
 
   it('finds the tunnel address and not the API address', () => {

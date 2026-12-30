@@ -19,6 +19,7 @@ const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.i
 const packaged = arg('--app');
 const shots = arg('--shots');
 const online = process.argv.includes('--online');
+const patience = 15 * 60_000;
 const size = arg('--size')?.split('x').map(Number);
 if (shots) mkdirSync(shots, { recursive: true });
 const program = packaged ?? (await import('electron')).default;
@@ -241,8 +242,13 @@ async function phonePage(a) {
   check(script && (await fetch(at + script)).ok, `the app does not serve the phone page:\n${html.slice(0, 300)}`);
   say('phone access is on, the app serves the page');
   if (online) {
+    const from = performance.now();
     await a.press('Go online');
-    await a.see('It works from anywhere', 80_000);
+    await a.see('Getting an internet address', 50_000);
+    await a.shot('10-going-online');
+    // Cloudflare decides how long this takes. The team goes on meanwhile, and so does this check, up to a limit.
+    await a.see('It works from anywhere', patience);
+    say(`the internet address worked after ${Math.round((performance.now() - from) / 1000)} s`);
     const pub = await a.js(`return (await window.crew.current()).view.state.relay`);
     check(pub.startsWith('wss:'), `the team is at ${pub}`);
     check((await (await fetch(pub.replace('wss', 'https'))).text()) === html, 'the public address does not serve the phone page');
@@ -257,7 +263,7 @@ async function phonePage(a) {
     if (site) check(new URLSearchParams(link.hash.slice(1)).get('relay') === pub, 'the link to the website does not say where the team is');
     check((await (await fetch(link.origin)).text()).includes('<title>Forge Crew</title>'), `there is no phone page at ${link.origin}`);
     await sleep(300);
-    await a.shot('10-phone-online');
+    await a.shot('11-phone-online');
     say(`the page is on the internet: ${pub}, and the code leads to ${link.origin}`);
   }
   await a.press('Close');
@@ -292,8 +298,8 @@ async function takeover(a, b) {
   a.lost = true;
   a.child.kill('SIGKILL');
   const from = performance.now();
-  // An online team gets a new internet address, which can take more than a minute by itself.
-  await b.see('1 of 2 online', online ? 240_000 : 70_000);
+  // Also when the team was online: the new internet address comes later and nobody waits for it.
+  await b.see('1 of 2 online', 70_000);
   // Now Ben leads: the main mark moved to this copy.
   await b.press('Table');
   const until = Date.now() + 40_000;

@@ -142,8 +142,11 @@ async function teamConsole(open: (o: TeamOptions) => Promise<Team>, profile: Awa
   else io.print(`* ${team.status.text}`);
 
   let planKey = '';
+  let via = team.agent.state?.via;
   team.on('status', (s) => io.print(`* ${s.text}${s.problem ? `. ${s.problem}` : ''}`));
   team.on('state', (s: TeamState) => {
+    if (s.via === 'tunnel' && via === 'lan' && team.status.host) setImmediate(invite);
+    via = s.via;
     const key = s.plan ? JSON.stringify(s.plan) : '';
     if (key && key !== planKey) {
       const p = s.plan!;
@@ -210,9 +213,8 @@ async function teamConsole(open: (o: TeamOptions) => Promise<Team>, profile: Awa
         case 'give':
           return team.command({ do: 'handover', to: member(text).id });
         case 'online':
-          io.print('Opening a tunnel. This takes about 15 seconds…');
           await team.goOnline();
-          return invite();
+          return 'The internet address is on its way, mostly within a minute. When Cloudflare is busy it can take ten or more. The new invite link is printed here then.';
         case 'invite':
           return invite();
         case 'quit':

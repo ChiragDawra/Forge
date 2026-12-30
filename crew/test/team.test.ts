@@ -2,7 +2,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { lanAddress } from '../src/core/net.js';
 import { savedTeams, Team, type TeamOptions } from '../src/core/team.js';
+import type { TunnelEvents } from '../src/core/tunnel.js';
 import { checkout, makeRemote, MOCK, profile, task, tmp, waitFor, withMock } from './helpers.js';
 
 const open: Team[] = [];
@@ -27,6 +29,19 @@ async function three(own: Partial<typeof timings> = {}, graceMs = 600) {
   await waitFor(() => cleo.agent.state!.members.length === 3 && ben.agent.state!.members.length === 3);
   return { root, remote, asha, ben, cleo };
 }
+/** Pretends to be cloudflared. The test decides when an address works and when the program stops. */
+function fakeTunnels() {
+  const all: { port: number; on: TunnelEvents; closed: boolean }[] = [];
+  const tunnel: TeamOptions['tunnel'] = (port, on) => {
+    const t = { port, on, closed: false };
+    all.push(t);
+    return { started: Promise.resolve(), close: () => void (t.closed = true) };
+  };
+  return { all, tunnel };
+}
+const relayOf = (t: Team) => decodeURIComponent(t.invite().match(/relay=([^&]+)/)![1]);
+const noted = async (t: Team) => (await (t as any).store().read()).beacon;
+
 const hubs = (...t: Team[]) => t.filter((x) => x.hub).length;
 
 describe('the main laptop disappears', () => {
@@ -170,6 +185,97 @@ describe('the main laptop disappears', () => {
     await waitFor(() => asha.agent.connected && ben.agent.connected && cleo.agent.connected && asha.invite() !== before, 15_000);
     expect(asha.hub!.epoch).toBe(1);
     expect(hubs(asha, ben, cleo)).toBe(1);
+  });
+});
+
+describe('going online', () => {
+  const slow = { ...timings, againMs: 40 };
+
+  it('starts at once, works on the local network meanwhile, and moves when the address works', async () => {
+    const { remote } = makeRemote();
+    const { all, tunnel } = fakeTunnels();
+    const asha = keep(await Team.host(options('Asha', { tunnel, timings: slow }), { name: 'Shop', remote, online: true }));
+    const ben = keep(await Team.join(options('Ben'), { invite: asha.invite() }));
+    expect(relayOf(asha)).toMatch(/^ws:\/\/127/);
+    await waitFor(() => !!ben.agent.state?.internet?.since);
+    expect(await noted(asha)).toMatchObject({ soon: true });
+    // Pressing the button as well, even twice, must not start a second program: its new address would begin to wait all over again.
+    await Promise.all([asha.goOnline(), asha.goOnline()]);
+    expect(all.length).toBe(1);
+
+    all[0].on.online('wss://one.trycloudflare.com');
+    await waitFor(() => ben.agent.state?.via === 'tunnel');
+    expect(relayOf(asha)).toBe('wss://one.trycloudflare.com');
+    expect(ben.agent.state!.internet).toBeUndefined();
+    expect(ben.agent.connected).toBe(true);
+    await waitFor(async () => (await noted(asha)).relay === 'wss://one.trycloudflare.com');
+    expect((await noted(asha)).soon).toBeUndefined();
+  });
+
+  it('gets a new address when the program stops, until the team closes', async () => {
+    const { remote } = makeRemote();
+    const { all, tunnel } = fakeTunnels();
+    const asha = keep(await Team.host(options('Asha', { tunnel, timings: slow }), { name: 'Shop', remote }));
+    expect(all.length).toBe(0);
+    await asha.goOnline();
+    all[0].on.online('wss://one.trycloudflare.com');
+    expect(relayOf(asha)).toBe('wss://one.trycloudflare.com');
+    all[0].on.lost('The tunnel stopped.', false);
+    expect(relayOf(asha)).toMatch(/^ws:\/\/127/);
+    await waitFor(() => all.length === 2);
+    expect(asha.hub!.state().internet).toMatchObject({ since: expect.any(Number), failed: 'The tunnel stopped.' });
+    all[0].on.online('wss://late.trycloudflare.com'); // a late word from the old one counts for nothing
+    expect(relayOf(asha)).toMatch(/^ws:\/\/127/);
+    all[1].on.online('wss://two.trycloudflare.com');
+    expect(relayOf(asha)).toBe('wss://two.trycloudflare.com');
+    all[1].on.lost('The tunnel stopped.', false);
+    await asha.close();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(all.length).toBe(2);
+  });
+
+  it('closes a program that is still waiting for its address', async () => {
+    const { remote } = makeRemote();
+    const { all, tunnel } = fakeTunnels();
+    const asha = keep(await Team.host(options('Asha', { tunnel }), { name: 'Shop', remote, online: true }));
+    await asha.close();
+    expect(all.map((t) => t.closed)).toEqual([true]);
+  });
+
+  it('tells the person who pressed the button what is wrong, and does not go on by itself', async () => {
+    const { remote } = makeRemote();
+    let n = 0;
+    const tunnel: TeamOptions['tunnel'] = (_port, on) => {
+      n++;
+      const started = Promise.reject(new Error('It is not there.'));
+      started.catch(() => on.lost('It is not there.', true));
+      return { started, close: () => {} };
+    };
+    const asha = keep(await Team.host(options('Asha', { tunnel, timings: slow }), { name: 'Shop', remote }));
+    await expect(asha.goOnline()).rejects.toThrow('It is not there.');
+    await new Promise((r) => setTimeout(r, 150));
+    expect([n, asha.hub!.state().internet]).toEqual([1, undefined]);
+  });
+
+  it('takes over without waiting for the new internet address, and the others find it when it is there', async () => {
+    const { remote } = makeRemote();
+    const [a, b] = [fakeTunnels(), fakeTunnels()];
+    const asha = keep(await Team.host(options('Asha', { tunnel: a.tunnel }), { name: 'Shop', remote, online: true }));
+    const ben = keep(await Team.join(options('Ben', { tunnel: b.tunnel }), { invite: asha.invite() }));
+    await waitFor(() => !!ben.agent.state?.internet?.since);
+    asha.cut();
+    await waitFor(() => !!ben.hub, 15_000);
+    await waitFor(() => b.all.length === 1);
+    expect(relayOf(ben)).toMatch(/^ws:\/\/127/);
+    expect(await noted(ben)).toMatchObject({ soon: true });
+    b.all[0].on.online('wss://ben.trycloudflare.com');
+    await waitFor(async () => (await noted(ben)).relay === 'wss://ben.trycloudflare.com');
+  });
+
+  it('says what to do when the address of an invite is silent', async () => {
+    const mine = lanAddress();
+    if (mine.startsWith('127.')) return;
+    await expect(Team.join(options('Eve', { address: () => mine }), { relay: `ws://${mine}:9`, team: 'K7QX-M2PD', passcode: 'x' })).rejects.toThrow(/Go online/);
   });
 });
 

@@ -6,6 +6,7 @@ import type { Boot, TeamView } from '../../api.js';
 import { crew } from '../bridge.js';
 import { set, useStore } from '../store.js';
 import { Copy, Do, Field } from '../ui.js';
+import { GoOnline } from './Online.js';
 
 export function Phone({ boot }: { boot: Boot }) {
   const view = useStore((s) => s.view);
@@ -66,15 +67,7 @@ function Reach({ view, tunnel }: { view: TeamView; tunnel: boolean }) {
   const twins = state.members.filter((m) => m.name.toLowerCase() === me?.name.toLowerCase()).length > 1;
   const url = phoneUrl({ relay: state.relay, team: view.code, pass: view.passcode, who: twins || !me ? view.me : me.name }, WEBSITE);
   const online = state.relay.startsWith('wss:');
-  const goOnline = view.status.host && !online && (
-    tunnel ? (
-      <Do run={() => crew.goOnline()} done="The team is online. Scan the new code.">
-        Go online
-      </Do>
-    ) : (
-      <p>To use it from anywhere, install cloudflared (free, no account), then come back here.</p>
-    )
-  );
+  const goOnline = !online && <GoOnline view={view} tunnel={tunnel} then="The new code for your phone appears here." />;
 
   if (/^ws:\/\/(127\.|localhost|\[::1])/.test(state.relay))
     return (
@@ -86,9 +79,9 @@ function Reach({ view, tunnel }: { view: TeamView; tunnel: boolean }) {
               Over this Wi-Fi
             </Do>
           )}
-          {goOnline}
         </div>
-        {tunnel && <small>The Wi-Fi is quicker. Going online works from anywhere and can take a minute.</small>}
+        {goOnline}
+        <small>The Wi-Fi is quicker. Going online works from anywhere.</small>
       </div>
     );
 

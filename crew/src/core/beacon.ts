@@ -16,6 +16,8 @@ export interface Beacon {
   hub: string;
   /** Address the others use. */
   relay: string;
+  /** An address that works from anywhere is on its way and will replace this one. */
+  soon?: boolean;
   at: number;
   /** A member cannot reach the main laptop. If it is alive it removes this. */
   challenge?: { by: string; at: number };

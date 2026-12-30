@@ -39,6 +39,7 @@ export interface HubOptions {
   owner?: string;
   ownerToken?: string;
   via?: RelayKind;
+  internet?: TeamState['internet'];
   epoch?: number;
   /** Take over from this snapshot. */
   resume?: TeamState;
@@ -85,6 +86,7 @@ export class Hub extends EventEmitter {
   epoch: number;
   publicRelay: string;
   via: RelayKind;
+  internet: TeamState['internet'];
 
   private run_ = 0;
   private rests: Rest[] = [];
@@ -121,6 +123,7 @@ export class Hub extends EventEmitter {
     this.owner = o.owner ?? o.resume?.owner ?? o.self;
     this.publicRelay = o.publicRelay ?? o.relay;
     this.via = o.via ?? 'lan';
+    this.internet = o.internet;
     this.history = o.history?.slice(-HISTORY) ?? [];
     this.phones = new Phones({
       team: this.link.team,
@@ -240,6 +243,7 @@ export class Hub extends EventEmitter {
       owner: this.owner ?? '',
       relay: this.publicRelay,
       via: this.via,
+      internet: this.internet,
       ownerToken: this.link.ownerToken ?? this.o.ownerToken ?? '',
       phase: this.phase,
       goal: this.goal,
@@ -1192,6 +1196,11 @@ export class Hub extends EventEmitter {
     if (t.saved) t.from = t.branch;
     t.state = 'cancelled';
     t.finishedAt = Date.now();
+  }
+
+  setInternet(now: TeamState['internet']): void {
+    this.internet = now;
+    this.changed();
   }
 
   /** The address changed, for example after going online through a tunnel. */

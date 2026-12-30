@@ -19,6 +19,23 @@ export function lanAddress(nets = networkInterfaces()): string {
   return found[0]?.ip ?? '127.0.0.1';
 }
 
+/** Why nobody answers at the address of an invite, and what to do about it. `mine` is this laptop's own address. */
+export function whySilent(relay: string, mine = lanAddress()): string | undefined {
+  let host: string;
+  try {
+    host = new URL(relay).hostname;
+  } catch {
+    return;
+  }
+  const ask = 'ask the owner to press "Go online" under Invite and to send you the new link';
+  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$/.test(host)) {
+    const part = (ip: string) => ip.split('.').slice(0, 3).join('.');
+    if (part(host) === part(mine)) return `The owner's laptop (${host}) does not answer, although it seems to be on the same network. Is Forge Crew open there? If it is, a firewall or this Wi-Fi keeps the laptops apart: ${ask}.`;
+    return `This link works only on the owner's own network (${part(host)}.x). ${mine.startsWith('127.') ? 'This laptop is on no network' : `This laptop is on another one (${part(mine)}.x)`}. Join the same Wi-Fi, or ${ask}.`;
+  }
+  if (host.endsWith('.trycloudflare.com')) return 'The internet address in this link does not answer. It changes when the owner opens the team again, so ask for the newest link, and whether Forge Crew is open on their laptop.';
+}
+
 /** Does a relay answer at this address? With `ips` the system is not asked for the name. */
 export function reachable(url: string, ms = 5000, ips: string[] = []): Promise<boolean> {
   const lookup: LookupFunction = (_host, o, done) => (o.all ? done(null, ips.map((address) => ({ address, family: 4 }))) : done(null, ips[0], 4));
