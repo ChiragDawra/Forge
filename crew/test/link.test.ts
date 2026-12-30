@@ -89,6 +89,21 @@ describe('one laptop, several addresses', () => {
     expect(link.url).toBe(late.url);
   }, 15_000);
 
+  it('does not wait long for an attempt that got lost', async () => {
+    const good = await relay();
+    await hubAt(good);
+    const way = later(await door(portOf(good)));
+    way.set('dead');
+    const link = member(way.url);
+    const at = Date.now();
+    const up = link.open();
+    await new Promise((r) => setTimeout(r, 300));
+    way.set('open'); // the first attempt is lost for good, the next one gets through
+    await up;
+    expect(Date.now() - at).toBeLessThan(3500);
+    await waitFor(() => way.connections() <= 2);
+  });
+
   it('keeps one connection only, however often it moves', async () => {
     const url = await relay();
     const hub = await hubAt(url);

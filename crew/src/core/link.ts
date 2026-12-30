@@ -20,6 +20,9 @@ const INTRO_MS = 6000;
 /** Direct addresses go first: they are faster, and work without internet. */
 const HEAD_START_MS = 200;
 const AGAIN_MS = 700;
+/** One lost packet must not cost the whole waiting time: after this long another attempt starts next to the silent one. */
+const SILENT_MS = 2000;
+const AT_ONCE = 3;
 
 /** Events: 'up', 'down', 'replaced'. */
 abstract class RelayLink extends EventEmitter {
@@ -95,12 +98,14 @@ abstract class RelayLink extends EventEmitter {
 
   /**
    * Try all addresses at once, so a dead one costs no time. Direct ones start a little earlier and win where they
-   * work. An address that says no quickly is asked again while a silent one still keeps us waiting.
+   * work. An address that says no quickly is asked again while another one still keeps us waiting, and one that
+   * says nothing is asked again next to the first attempt.
    */
   private dial(ways: string[]): Promise<{ ws: WebSocket; url: string }> {
     this.stopTrials();
     return new Promise((resolve, reject) => {
-      const waiting = new Set(ways);
+      /** Attempts under way for each address. 0: it starts in a moment. */
+      const running = new Map(ways.map((w) => [w, 0]));
       const mine = new Set<WebSocket>();
       const timers = new Set<NodeJS.Timeout>();
       let first: Error | undefined;
@@ -115,15 +120,19 @@ abstract class RelayLink extends EventEmitter {
         for (const other of mine) other.terminate();
       };
       const failed = (url: string, why?: string) => {
-        waiting.delete(url);
-        if (done) return;
+        const left = (running.get(url) ?? 1) - 1;
+        if (left > 0) running.set(url, left);
+        else running.delete(url);
+        if (done || left > 0) return;
         first ??= new RelayError(`Could not connect to ${url}: ${why || 'no answer'}`, 'unreachable');
-        if (waiting.size) return after(AGAIN_MS, () => start(url));
+        if (running.size) return after(AGAIN_MS, () => start(url));
         end();
         reject(first);
       };
       const start = (url: string) => {
-        waiting.add(url);
+        const n = (running.get(url) ?? 0) + 1;
+        running.set(url, n);
+        if (n < AT_ONCE) after(SILENT_MS, () => running.get(url) === n && start(url));
         let ws: WebSocket;
         try {
           // The Worker finds the team's room by this header before it reads anything.

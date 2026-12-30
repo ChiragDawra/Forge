@@ -40,18 +40,25 @@ const addressesOf: Ask = (host) =>
 
 /**
  * How a socket turns a name into addresses. A laptop, or the router in front of it, may not know a new tunnel
- * name although it works already, so for those names Cloudflare is asked when the system says no.
+ * name although it works already, so for those names Cloudflare is asked when the system says no, or says nothing.
  */
 export const lookupWith =
-  (system: typeof systemLookup = systemLookup, ask: Ask = addressesOf): LookupFunction =>
-  (host, options, done) => {
+  (system: typeof systemLookup = systemLookup, ask: Ask = addressesOf, patienceMs = 700): LookupFunction =>
+  (host, options, callback) => {
+    if (!host.endsWith('.trycloudflare.com')) return void system(host, options, callback);
+    let over = false;
+    let asked: Promise<string[]> | undefined;
+    const done: typeof callback = (...answer) => {
+      clearTimeout(silent);
+      if (!over) callback(...answer);
+      over = true;
+    };
+    const cloudflare = () => (asked ??= ask(host));
+    const found = (ips: string[]) => (options.all ? done(null, ips.map((ip) => ({ address: ip, family: 4 }))) : done(null, ips[0], 4));
+    const silent = setTimeout(() => void cloudflare().then((ips) => ips.length && found(ips)), patienceMs);
     system(host, options, (err, address, family) => {
-      if (!err || !host.endsWith('.trycloudflare.com')) return done(err, address, family);
-      void ask(host).then((ips) => {
-        if (!ips.length) return done(err, address, family);
-        if (options.all) done(null, ips.map((ip) => ({ address: ip, family: 4 })));
-        else done(null, ips[0], 4);
-      });
+      if (!err) return done(err, address, family);
+      void cloudflare().then((ips) => (ips.length ? found(ips) : done(err, address, family)));
     });
   };
 

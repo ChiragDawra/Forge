@@ -189,6 +189,7 @@ If no worker is free and a laptop is under its limit, the hub hires one there. H
 | Invite, state and beacon carry every address of the main laptop: Wi-Fi, other network cards, tunnel or meeting server | One link works nearby and far away |
 | A laptop dials all of them at once. Addresses on the same network get a head start of 0.2 s | The nearest way wins, and a dead address costs no time |
 | An address that refuses is tried again every 0.7 s while another one is still silent. Later tries are at most 4 s apart | One dead address cannot hold back a good one |
+| An address that says nothing for 2 s gets another attempt next to the first, three at most | A lost packet on a crowded Wi-Fi does not cost 8 s |
 | Once online, the main laptop has two seats: its own relay for the Wi-Fi, and one at the tunnel or meeting server | Going online, or losing the internet, does not touch the people nearby |
 | Every 2 s a laptop looks whether its network changed or it was asleep, and if so asks for a sign of life at once | A dead connection looks alive for up to 25 s |
 

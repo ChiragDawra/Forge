@@ -222,6 +222,11 @@ describe('names, usage, tunnel', () => {
     expect(await open('new-name.trycloudflare.com')).toBe('open');
     expect(await open('new-name.example.com')).toMatch(/ENOTFOUND/);
     expect(asked).toEqual(['new-name.trycloudflare.com']);
+    // Nor does it wait for a system that says nothing.
+    const at = Date.now();
+    const ips = await new Promise((done) => lookupWith((() => {}) as any, async () => ['127.0.0.1'], 50)('slow-name.trycloudflare.com', { all: true }, (_e, a) => done(a)));
+    expect(ips).toEqual([{ address: '127.0.0.1', family: 4 }]);
+    expect(Date.now() - at).toBeLessThan(1000);
     server.close();
   });
 

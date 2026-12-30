@@ -124,7 +124,8 @@ Version 0.1.3, 30 December 2026, on one Mac:
 | Joining over the Mac's own Wi-Fi address | 10 to 17 ms one after the other, 34 to 51 ms for eight at once |
 | Going online through the Cloudflare relay on its local system | 0.25 s. Over the internet it was not measured, because the relay is not deployed yet |
 | Six copies of the `crew` program, 14 tasks: four join at once, one more during the work, then the main one is killed | nobody lost the connection when others joined; the next one led after 31.5 to 31.7 s; all 14 files in git. Same result through the Cloudflare relay |
-| `chaos` | led to numbers 17 to 21 of the [improvement plan](09-IMPROVEMENT-PLAN.md). After the last fix 12 orders in a row passed |
+| The same over the internet, through a free Cloudflare tunnel, before fix 22 | the address worked after 463 s. Then four joined within 20.5 s and a fifth within 7.3 s, program start of 5 to 8 s included; nobody lost the connection; all 14 tasks merged; everybody was back 39 s after the main one was killed |
+| `chaos` | led to numbers 17 to 21 of the [improvement plan](09-IMPROVEMENT-PLAN.md). After the last of them 15 orders in a row passed |
 
 About 0.1.2: one of three runs of the same code failed at first: with 15 workers on one laptop, one of 20 tasks was done twice. Everything was merged. It passed when repeated, and 19 more times on a Mac, so the cause is not proven. See number 9 of the [next steps](09-IMPROVEMENT-PLAN.md).
 

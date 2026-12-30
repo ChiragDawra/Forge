@@ -39,6 +39,7 @@ Not only by reading code, but by being the people who use it, by hand and in aut
 | 19 | The old main laptop could merge a task and die before anybody heard of it | The next one gave the same task out again. The worker found nothing to change, and the task counted as failed | Every merge names its task in git, and the new main laptop looks there first |
 | 20 | A new main laptop handed out tasks before everybody had said what they were working on | A task could be done twice | It waits for everybody, for 3 seconds at most |
 | 21 | When another laptop took over at the same address, the others said that the main laptop could not be reached | A wrong and worrying message for a moment | They notice the change by its number, not by its address |
+| 22 | When the first attempt to connect got lost, the app waited 8 s and then gave an error | Joining was slow or failed on a crowded Wi-Fi, or right after a team went online | A second attempt starts after 2 s of silence. Measured with a lost first attempt: 2.0 s instead of an error after 8.1 s |
 
 ## 3. Built in this round
 
