@@ -692,6 +692,7 @@ export class Team extends EventEmitter {
     let since = Date.now();
     let challengeSeen: { sha: string; at: number } | undefined;
     let answeredAt = 0;
+    let epoch = 0;
     if (!this.agent.connected) this.set('reconnecting', 'Lost the main laptop. Trying again');
     try {
       while (!this.closed && !this.hub) {
@@ -709,9 +710,14 @@ export class Team extends EventEmitter {
         }
         if (this.closed || this.hub || this.agent.connected) return;
         const b = now.beacon;
-        if (b && b.hub !== this.self && !this.knows(b)) {
+        // With a meeting server another laptop can take over at the same address.
+        const moved = !!b && !!s && b.epoch > Math.max(epoch, s.epoch);
+        if (b && b.hub !== this.self && (moved || !this.knows(b))) {
+          epoch = b.epoch;
           this.set('reconnecting', b.hub === s?.hub ? 'The main laptop has a new address. Connecting to it' : 'The team moved to another laptop. Connecting to it');
-          this.follow(b);
+          if (this.knows(b)) this.agent.link.nudge();
+          else this.follow(b);
+          answeredAt = 0;
           since = Date.now();
           challengeSeen = undefined;
           continue;

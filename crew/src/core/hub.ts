@@ -108,6 +108,7 @@ export class Hub extends EventEmitter {
   /** Who still has to say what they are working on before anything is handed out. */
   private expected?: Set<string>;
   private settling?: NodeJS.Timeout;
+  private starting = false;
   private hired = 0;
   private requested = 0;
   private mergeQueue: Promise<void> = Promise.resolve();
@@ -681,13 +682,20 @@ export class Hub extends EventEmitter {
   async run(plan: Plan): Promise<void> {
     const problems = validatePlan(plan);
     if (problems.length) throw new Error(problems.join(' '));
-    if (this.phase === 'running') throw new Error('Work is already running.');
-    this.run_++;
+    if (this.phase === 'running' || this.starting) throw new Error('Work is already running.');
+    // The number counts from the moment everybody can know the plan. Whoever has an older one looks for it in git.
+    const run = this.run_ + 1;
     const tasks = toTasks(plan, this.roster());
-    for (const t of tasks) t.branch = this.branchOf(t.id, 1);
+    for (const t of tasks) t.branch = this.branchOf(t.id, 1, run);
     // Decisions and finished work of earlier goals stay in the shared context.
     const ledger: Ledger = { ...this.ledger, goal: this.goal, contracts: plan.contracts };
-    await this.publish({ 'CREW_CONTRACTS.md': plan.contracts.trim() + '\n', '.crew/plan.json': JSON.stringify(plan, null, 2) + '\n', '.crew/brief.md': renderBrief(ledger, tasks, this.roster()) + '\n' }, `crew: contracts and plan\n\nCrew-Plan: ${this.badge}/${this.run_}`);
+    this.starting = true;
+    try {
+      await this.publish({ 'CREW_CONTRACTS.md': plan.contracts.trim() + '\n', '.crew/plan.json': JSON.stringify(plan, null, 2) + '\n', '.crew/brief.md': renderBrief(ledger, tasks, this.roster()) + '\n' }, `crew: contracts and plan\n\nCrew-Plan: ${this.badge}/${run}`);
+    } finally {
+      this.starting = false;
+    }
+    this.run_ = run;
     this.ledger = ledger;
     this.tasks = tasks;
     this.proposed = undefined;
@@ -705,7 +713,7 @@ export class Hub extends EventEmitter {
     this.schedule();
   }
 
-  private branchOf = (id: string, lease: number) => `crew/${this.run_ > 1 ? `g${this.run_}-` : ''}${id}${lease > 1 ? `-r${lease}` : ''}`;
+  private branchOf = (id: string, lease: number, run = this.run_) => `crew/${run > 1 ? `g${run}-` : ''}${id}${lease > 1 ? `-r${lease}` : ''}`;
 
   /* ---------------------------------------------------------------- who works */
 
