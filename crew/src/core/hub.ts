@@ -3,6 +3,7 @@
 // plain code, reading only the short reports that each laptop's foreman sends back.
 // Its whole state is a snapshot every laptop holds, so any of them can start a new hub from it.
 import { checkText, helloText } from './identity.js';
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 import { globsOverlap } from './glob.js';
@@ -104,6 +105,9 @@ export class Hub extends EventEmitter {
   /** The state this hub went on from: `run` changes when somebody starts something new. */
   private base?: Pick<TeamState, 'epoch' | 'seq' | 'run'>;
   private asked = new Set<string>();
+  /** Who still has to say what they are working on before anything is handed out. */
+  private expected?: Set<string>;
+  private settling?: NodeJS.Timeout;
   private hired = 0;
   private requested = 0;
   private mergeQueue: Promise<void> = Promise.resolve();
@@ -158,7 +162,7 @@ export class Hub extends EventEmitter {
     for (const m of s.members) this.members.set(m.id, { ...m, online: false, awaySince: m.id === this.o.gone ? now - this.graceMs : m.online || m.awaySince ? now : undefined });
     this.tasks = structuredClone(s.tasks);
     // The last hand-outs of the old hub may be missing from the snapshot. Skip their numbers.
-    for (const t of this.tasks) if (t.state === 'ready' && t.lease) t.lease++;
+    for (const t of this.tasks) if (t.state === 'ready' || t.state === 'waiting') t.lease++;
     this.ledger = structuredClone(s.ledger);
     this.brief = { version: s.ledger.version, text: '' };
     this.goal = s.goal;
@@ -185,7 +189,7 @@ export class Hub extends EventEmitter {
     const mine = new Map(this.tasks.map((t) => [t.id, t]));
     const [members, seq, version, phones] = [new Map(this.members), this.seq, this.ledger.version, this.phones.list];
     this.restore(s);
-    for (const [id, m] of members) this.members.set(id, m);
+    for (const [id, m] of members) if (m.online || !this.members.has(id)) this.members.set(id, m);
     const over = (t: Task) => t.state === 'done' || t.state === 'merged';
     this.tasks = this.tasks.map((t) => {
       const own = mine.get(t.id);
@@ -197,14 +201,86 @@ export class Hub extends EventEmitter {
     this.ledger.version = this.brief.version = Math.max(version, s.ledger.version);
     this.phones.list = phones.length ? phones : this.phones.list;
     this.log('Another laptop knew more about the team. Going on from there');
-    for (const t of this.tasks) if (t.state === 'done') this.enqueueMerge(t);
     // Everybody says again what they are working on. Leases settle the rest.
+    this.expect(['git', ...this.peers.values()]);
     for (const peer of this.peers.keys()) this.link.send(peer, { type: 'again' });
+    this.mergeQueue = this.mergeQueue
+      .then(() => this.learnFromGit())
+      .catch((e) => this.log(`Could not look for work in git: ${(e as Error).message.slice(0, 160)}`))
+      .then(() => {
+        for (const t of this.tasks) if (t.state === 'done') this.enqueueMerge(t);
+        this.arrived('git');
+      });
     this.changed();
+  }
+
+  /** After a takeover nothing is handed out for a moment. Else a task could go to somebody while another laptop still works on it. */
+  private expect(ids: string[]): void {
+    clearTimeout(this.settling);
+    this.expected = new Set(ids);
+    this.settling = setTimeout(() => this.settled(), Math.min(3000, this.graceMs / 2));
+  }
+
+  private arrived(id: string): void {
+    if (this.expected?.delete(id) && !this.expected.size) this.settled();
+  }
+
+  private settled(): void {
+    clearTimeout(this.settling);
+    this.expected = undefined;
+    this.schedule();
+  }
+
+  /** Names this team in the history of the repository, where other teams may have left their work too. */
+  private get badge() {
+    return createHash('sha256').update(this.link.team).digest('hex').slice(0, 10);
+  }
+
+  private mark = (t: Task) => `Crew-Task: ${this.badge}/${this.run_}/${t.id}`;
+
+  /** What the old main laptop did just before it died, and nobody heard of. Git knows. */
+  private async learnFromGit(): Promise<void> {
+    await git(this.repo, ['fetch', 'origin']);
+    await this.learnPlan();
+    await this.learnMerged();
+  }
+
+  /** The work may have started a moment before, so that no laptop has the list of tasks. */
+  private async learnPlan(): Promise<void> {
+    const at = (await git(this.repo, ['log', '-1', '--format=%H', '-F', `--grep=Crew-Plan: ${this.badge}/`, `origin/${this.integration}`])).trim();
+    if (!at) return;
+    const run = Number(/Crew-Plan: \w+\/(\d+)/.exec(await git(this.repo, ['log', '-1', '--format=%b', at]))?.[1]);
+    if (!(run > this.run_)) return;
+    const plan = JSON.parse(await git(this.repo, ['show', `${at}:.crew/plan.json`])) as Plan;
+    if (validatePlan(plan).length) return;
+    this.run_ = run;
+    if (this.base) this.base.run = run;
+    // Some may have been handed out already: the first number is taken.
+    this.tasks = toTasks(plan, this.roster()).map((t) => ({ ...t, lease: 1, branch: this.branchOf(t.id, 1) }));
+    this.ledger = { ...this.ledger, goal: this.goal, contracts: plan.contracts };
+    this.proposed = undefined;
+    this.planProblems = undefined;
+    this.phase = 'running';
+    this.log('Found the plan in git that the old main laptop had just started');
+  }
+
+  private async learnMerged(): Promise<void> {
+    if (!this.tasks.some((t) => t.state !== 'merged')) return;
+    const lines = new Set((await git(this.repo, ['log', '-n', '1000', '--format=%b', `origin/${this.integration}`])).split('\n'));
+    for (const t of this.tasks) {
+      if (t.state === 'merged' || !lines.has(this.mark(t))) continue;
+      if (t.state === 'offered' || t.state === 'running') this.sendTo(t.assignee, { type: 'cancel', taskId: t.id, lease: t.lease, reason: 'It was merged already.' });
+      Object.assign(t, { state: 'merged', repair: false, finishedAt: Date.now() });
+      this.log(`${t.id} was merged already`);
+    }
   }
 
   async start(): Promise<void> {
     await this.prepareRepo();
+    if (this.o.resume) {
+      await this.learnFromGit().catch((e) => this.log(`Could not look for work in git: ${(e as Error).message.slice(0, 160)}`));
+      this.expect(this.o.resume.members.filter((m) => m.online && m.id !== this.o.gone).map((m) => m.id));
+    }
     this.link.on('leave', (peer: string, ours?: boolean) => this.onLeave(peer, ours));
     this.link.on('message', (peer: string, m: AgentToHub) => {
       try {
@@ -215,7 +291,7 @@ export class Hub extends EventEmitter {
     });
     // Without our own connection nobody can be judged missing. Everyone says hello again after.
     this.link.on('up', () => {
-      for (const m of this.members.values()) if (!m.online) m.awaySince = Date.now();
+      for (const m of this.members.values()) if (!m.online && m.id !== this.o.gone) m.awaySince = Date.now();
     });
     this.link.on('down', () => {
       this.emit('down');
@@ -455,6 +531,7 @@ export class Hub extends EventEmitter {
     this.autoCaptain();
     this.link.send(peer, { type: 'welcome', you: member.name, state: this.state(), brief: this.briefNow(), history: this.history });
     this.phones.setAccess(member.id, m.phone);
+    this.arrived(member.id);
     this.schedule();
   }
 
@@ -610,7 +687,7 @@ export class Hub extends EventEmitter {
     for (const t of tasks) t.branch = this.branchOf(t.id, 1);
     // Decisions and finished work of earlier goals stay in the shared context.
     const ledger: Ledger = { ...this.ledger, goal: this.goal, contracts: plan.contracts };
-    await this.publish({ 'CREW_CONTRACTS.md': plan.contracts.trim() + '\n', '.crew/plan.json': JSON.stringify(plan, null, 2) + '\n', '.crew/brief.md': renderBrief(ledger, tasks, this.roster()) + '\n' }, 'crew: contracts and plan');
+    await this.publish({ 'CREW_CONTRACTS.md': plan.contracts.trim() + '\n', '.crew/plan.json': JSON.stringify(plan, null, 2) + '\n', '.crew/brief.md': renderBrief(ledger, tasks, this.roster()) + '\n' }, `crew: contracts and plan\n\nCrew-Plan: ${this.badge}/${this.run_}`);
     this.ledger = ledger;
     this.tasks = tasks;
     this.proposed = undefined;
@@ -623,6 +700,8 @@ export class Hub extends EventEmitter {
       if (m && p) this.hire(this.members.get(m.id)!, p.id, h.model, h.role);
     }
     this.say(`Work started: ${tasks.length} tasks`);
+    // Everybody has the list before anybody has work. If this laptop dies now, the others can go on.
+    this.tell();
     this.schedule();
   }
 
@@ -721,7 +800,7 @@ export class Hub extends EventEmitter {
         this.say(`${t.id}: ${t.error}`);
       }
 
-    if (this.phase === 'running' && this.link.ready && !this.frozen) {
+    if (this.phase === 'running' && this.link.ready && !this.frozen && !this.expected) {
       const weight = new Map(this.tasks.map((t) => [t.id, this.dependents(t.id).size]));
       const ready = this.tasks.filter((t) => t.state === 'ready' && !this.rescuing.has(t.id)).sort((a, b) => weight.get(b.id)! - weight.get(a.id)!);
       let told = false;
@@ -793,7 +872,7 @@ export class Hub extends EventEmitter {
   private onMessage(peer: string, m: AgentToHub): void {
     if (m.type === 'hello') return this.onHello(peer, m);
     if (m.type === 'snapshot') {
-      if (this.asked.has(peer) && m.state?.team === this.o.team && this.newer(m.state)) this.adopt(m.state);
+      if (this.asked.has(peer) && m.state?.team === this.o.team && this.newer(m.state) && m.state.run >= this.run_) this.adopt(m.state);
       return;
     }
     if (this.phones.onMessage(peer, m)) return;
@@ -990,7 +1069,7 @@ export class Hub extends EventEmitter {
       const ledger = structuredClone(this.ledger);
       addEntry(ledger, { kind: 'done', by, taskId: t.id, text: note || t.summary || t.title });
       const brief = renderBrief(ledger, this.tasks.map((x) => (x === t ? { ...x, state: 'merged' as const } : x)), this.roster());
-      if (!(await merge(this.repo, `origin/${t.branch}`, `crew: merge ${t.id} (${t.title})`, { '.crew/brief.md': brief + '\n' }))) return this.onConflict(t);
+      if (!(await merge(this.repo, `origin/${t.branch}`, `crew: merge ${t.id} (${t.title})\n\n${this.mark(t)}`, { '.crew/brief.md': brief + '\n' }))) return this.onConflict(t);
       try {
         await git(this.repo, ['push', 'origin', `HEAD:refs/heads/${this.integration}`]);
       } catch (e) {
@@ -1262,6 +1341,7 @@ export class Hub extends EventEmitter {
     this.closed = true;
     if (this.ticker) clearInterval(this.ticker);
     if (this.flush) clearTimeout(this.flush);
+    clearTimeout(this.settling);
     for (const j of this.jobs.values()) j.done({ ok: false, error: 'stopped', stop: true });
     this.jobs.clear();
     this.phones.close();

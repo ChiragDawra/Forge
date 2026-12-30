@@ -421,4 +421,58 @@ describe('who takes over knows less than the others', () => {
     const dir = checkout(root, remote);
     expect(existsSync(join(dir, 'long.js')) && existsSync(join(dir, 'later.js'))).toBe(true);
   }, 90_000);
+
+  it('finds in git what the old main laptop merged without telling anybody', async () => {
+    const { asha, ben, cleo } = await three({}, 10_000);
+    const runs: string[] = [];
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    await withMock(
+      async (i, original) => {
+        if (i.task) runs.push(i.task.id);
+        if (i.task?.id === 'b') await gate;
+        return original(i);
+      },
+      async () => {
+        await asha.hub!.run({ contracts: 'c', tasks: [task('a', ['a.js'], { assignee: 'Cleo' }), task('b', ['b.js'], { assignee: 'Asha' })] });
+        await waitFor(() => runs.includes('b') && [ben, cleo].every((t) => t.agent.state!.tasks.length === 2));
+        const old = [ben, cleo].map((t) => structuredClone({ ...t.agent.state!, tasks: t.agent.state!.tasks.map((x) => (x.id === 'a' ? { ...x, state: 'ready' as const, assignee: undefined } : x)) }));
+        await waitFor(() => asha.hub!.tasks[0].state === 'merged');
+        asha.cut();
+        [ben, cleo].forEach((t, i) => (t.agent.state = old[i]));
+        release();
+        await waitFor(() => ben.hub?.phase === 'finished', 60_000);
+        expect(ben.hub!.tasks.map((t) => [t.id, t.state])).toEqual([['a', 'merged'], ['b', 'merged']]);
+      },
+    );
+    expect(runs.filter((r) => r === 'a').length).toBe(1);
+  }, 90_000);
+
+  it('finds the plan in git when the main laptop died before anybody heard of it', async () => {
+    const { asha, ben, cleo } = await three({}, 10_000);
+    const old = [ben, cleo].map((t) => structuredClone(t.agent.state!));
+    expect(old.every((s) => !s.tasks.length)).toBe(true);
+    const runs: string[] = [];
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    await withMock(
+      async (i, original) => {
+        if (i.task) runs.push(i.task.id);
+        await gate;
+        return original(i);
+      },
+      async () => {
+        await asha.hub!.run({ contracts: 'c', tasks: [task('a', ['a.js'], { assignee: 'Cleo' }), task('b', ['b.js'], { dependsOn: ['a'] })] });
+        await waitFor(() => runs.includes('a'));
+        asha.cut();
+        [ben, cleo].forEach((t, i) => (t.agent.state = old[i]));
+        await waitFor(() => !!ben.hub && ben.hub.tasks.length === 2, 40_000, 'Ben to find the plan');
+        release();
+        await waitFor(() => ben.hub!.phase === 'finished', 60_000);
+        expect(ben.hub!.tasks.map((t) => [t.id, t.state])).toEqual([['a', 'merged'], ['b', 'merged']]);
+      },
+    );
+    // Cleo was working on it already, and simply went on.
+    expect(runs).toEqual(['a', 'b']);
+  }, 90_000);
 });

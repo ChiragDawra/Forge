@@ -120,7 +120,8 @@ export class Agent extends EventEmitter {
   async start(): Promise<void> {
     this.link.on('message', (m: HubToAgent) => void this.onMessage(m).catch((e) => this.log(`Error: ${(e as Error).message}`)));
     this.link.on('up', () => this.link.hubPresent && this.hello());
-    this.link.on('hub-back', () => this.hello());
+    // Maybe it is another one, which has to hear first what this laptop knows.
+    this.link.on('hub-back', () => (this.lostHub(), this.hello()));
     this.link.on('hub-left', () => this.lostHub());
     this.link.on('down', () => this.lostHub());
     await this.link.open();
@@ -267,7 +268,8 @@ export class Agent extends EventEmitter {
         return;
       }
       case 'state':
-        return this.setState(m.state);
+        // Before the welcome it could be older than what this laptop knows, and the main laptop has not asked yet.
+        return this.welcomed ? this.setState(m.state) : undefined;
       case 'again':
         if (m.snapshot && this.state) this.link.send({ type: 'snapshot', state: this.state });
         return this.hello();
