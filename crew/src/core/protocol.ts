@@ -259,6 +259,8 @@ export type HubToAgent =
   | { type: 'refused'; reason: string }
   | { type: 'welcome'; you: string; state: TeamState; brief: { version: number; text: string }; history: Message[] }
   | { type: 'state'; state: TeamState }
+  /** Say hello again. With `snapshot`, tell first what you know: it is newer than what the new main laptop has. */
+  | { type: 'again'; snapshot?: boolean }
   | { type: 'brief'; version: number; text: string }
   | { type: 'offer'; task: Task; workerId: string }
   | { type: 'cancel'; taskId: string; lease: number; reason: string }
@@ -310,7 +312,9 @@ export interface ResultMessage {
 
 /** Member to hub (inside encryption). */
 export type AgentToHub =
-  | { type: 'hello'; member: MemberHello; held: { taskId: string; lease: number; workerId: string; accepted: boolean }[]; epoch: number; pub: string; sig: string; phone?: PhoneAccess }
+  | { type: 'hello'; member: MemberHello; held: { taskId: string; lease: number; workerId: string; accepted: boolean }[]; epoch: number; /** Number of the newest state it has. */ seq?: number; pub: string; sig: string; phone?: PhoneAccess }
+  /** The state this laptop had from the old main laptop, when the new one asks for it. A hello follows. */
+  | { type: 'snapshot'; state: TeamState }
   | { type: 'profile'; member: MemberHello; phone?: PhoneAccess }
   | { type: 'accept'; taskId: string; lease: number }
   | { type: 'decline'; taskId: string; lease: number; reason?: string; busy?: boolean }

@@ -101,6 +101,9 @@ export class Hub extends EventEmitter {
   private integration: string;
   private owner?: string;
   private seq = 0;
+  /** The state this hub went on from: `run` changes when somebody starts something new. */
+  private base?: Pick<TeamState, 'epoch' | 'seq' | 'run'>;
+  private asked = new Set<string>();
   private hired = 0;
   private requested = 0;
   private mergeQueue: Promise<void> = Promise.resolve();
@@ -151,6 +154,7 @@ export class Hub extends EventEmitter {
 
   private restore(s: TeamState): void {
     const now = Date.now();
+    this.base = { epoch: s.epoch, seq: s.seq, run: s.run };
     for (const m of s.members) this.members.set(m.id, { ...m, online: false, awaySince: m.id === this.o.gone ? now - this.graceMs : m.online || m.awaySince ? now : undefined });
     this.tasks = structuredClone(s.tasks);
     // The last hand-outs of the old hub may be missing from the snapshot. Skip their numbers.
@@ -168,6 +172,35 @@ export class Hub extends EventEmitter {
     this.seq = s.seq;
     this.phones.list = structuredClone(s.phones ?? []);
     this.hired =this.tasks.length + s.members.length * 100;
+  }
+
+  /** Somebody heard more from the old main laptop than this one did. Without it their work would be lost. */
+  private newer(s: { epoch: number; seq?: number }): boolean {
+    const b = this.base;
+    return !!b && s.epoch < this.epoch && this.run_ === b.run && this.phase !== 'planning' && (s.epoch > b.epoch || (s.epoch === b.epoch && (s.seq ?? 0) > b.seq));
+  }
+
+  /** Go on from there, but keep what this hub has done since. */
+  private adopt(s: TeamState): void {
+    const mine = new Map(this.tasks.map((t) => [t.id, t]));
+    const [members, seq, version, phones] = [new Map(this.members), this.seq, this.ledger.version, this.phones.list];
+    this.restore(s);
+    for (const [id, m] of members) this.members.set(id, m);
+    const over = (t: Task) => t.state === 'done' || t.state === 'merged';
+    this.tasks = this.tasks.map((t) => {
+      const own = mine.get(t.id);
+      if (!own) return t;
+      if (over(own)) return own;
+      return !over(t) && own.lease > t.lease ? own : t;
+    });
+    this.seq = Math.max(seq, s.seq);
+    this.ledger.version = this.brief.version = Math.max(version, s.ledger.version);
+    this.phones.list = phones.length ? phones : this.phones.list;
+    this.log('Another laptop knew more about the team. Going on from there');
+    for (const t of this.tasks) if (t.state === 'done') this.enqueueMerge(t);
+    // Everybody says again what they are working on. Leases settle the rest.
+    for (const peer of this.peers.keys()) this.link.send(peer, { type: 'again' });
+    this.changed();
   }
 
   async start(): Promise<void> {
@@ -332,6 +365,7 @@ export class Hub extends EventEmitter {
   /** `ours`: it was this laptop's own connection that broke. */
   private onLeave(peer: string, ours = false): void {
     this.phones.onLeave(peer);
+    this.asked.delete(peer);
     const m =this.members.get(this.peers.get(peer) ?? '');
     this.peers.delete(peer);
     if (!m || m.peer !== peer) return;
@@ -384,6 +418,10 @@ export class Hub extends EventEmitter {
     }
     // This laptop slept through a takeover: the member knows a newer hub.
     if (m.epoch > this.epoch) this.emit('outdated');
+    if (this.newer(m) && !this.asked.has(peer)) {
+      this.asked.add(peer);
+      return void this.link.send(peer, { type: 'again', snapshot: true });
+    }
     const before = this.members.get(m.member.id);
     if (before?.peer && before.peer !== peer) this.peers.delete(before.peer);
     const member: Member = { ...this.cleanHello(m.member), online: true, joinedAt: before?.joinedAt ?? Date.now(), key: m.pub, peer };
@@ -754,6 +792,10 @@ export class Hub extends EventEmitter {
 
   private onMessage(peer: string, m: AgentToHub): void {
     if (m.type === 'hello') return this.onHello(peer, m);
+    if (m.type === 'snapshot') {
+      if (this.asked.has(peer) && m.state?.team === this.o.team && this.newer(m.state)) this.adopt(m.state);
+      return;
+    }
     if (this.phones.onMessage(peer, m)) return;
     const from = this.members.get(this.peers.get(peer) ?? '');
     if (!from) return;

@@ -391,3 +391,34 @@ describe('coming and going', () => {
     await expect(Team.join(options('Eve'), { invite: link })).rejects.toThrow(/Could not connect/);
   });
 });
+
+describe('who takes over knows less than the others', () => {
+  it('learns from them what the old main laptop said last, and nobody loses work', async () => {
+    const { root, remote, asha, ben, cleo } = await three({}, 10_000);
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const runs: string[] = [];
+    await withMock(
+      async (i, original) => {
+        if (i.task) runs.push(i.task.id);
+        if (i.task?.id === 'long') await gate;
+        return original(i);
+      },
+      async () => {
+        // Ben is next in line, and has heard nothing since before the work began.
+        const old = structuredClone(ben.agent.state!);
+        await asha.hub!.run({ contracts: 'c', tasks: [task('long', ['long.js'], { assignee: 'Cleo' }), task('later', ['later.js'], { dependsOn: ['long'] })] });
+        await waitFor(() => cleo.agent.state!.tasks[0]?.state === 'running' && ben.agent.state!.tasks.length === 2);
+        asha.cut();
+        ben.agent.state = old;
+        await waitFor(() => !!ben.hub && cleo.agent.connected && ben.agent.connected && ben.hub.tasks.length === 2, 40_000, 'Ben to take over and learn');
+        release();
+        await waitFor(() => ben.hub!.phase === 'finished', 60_000);
+        expect(ben.hub!.tasks.map((t) => t.state)).toEqual(['merged', 'merged']);
+      },
+    );
+    expect(runs).toEqual(['long', 'later']);
+    const dir = checkout(root, remote);
+    expect(existsSync(join(dir, 'long.js')) && existsSync(join(dir, 'later.js'))).toBe(true);
+  }, 90_000);
+});

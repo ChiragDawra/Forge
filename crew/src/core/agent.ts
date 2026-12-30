@@ -181,7 +181,7 @@ export class Agent extends EventEmitter {
     const held = [...this.runs.values()].map((r) => ({ taskId: r.task.id, lease: r.task.lease, workerId: r.worker.id, accepted: r.accepted }));
     // Finished while the hub was away: still ours until it has the report.
     for (const r of this.unconfirmed.values()) if (!held.some((h) => h.taskId === r.taskId)) held.push({ taskId: r.taskId, lease: r.lease, workerId: r.worker ?? '', accepted: true });
-    this.link.send({ type: 'hello', member: this.info(), held, epoch: this.state?.epoch ?? 0, pub: publicKeyOf(this.key), sig: signText(this.key, helloText(this.link.team, this.link.id, this.id)), phone: this.o.profile.phone });
+    this.link.send({ type: 'hello', member: this.info(), held, epoch: this.state?.epoch ?? 0, seq: this.state?.seq, pub: publicKeyOf(this.key), sig: signText(this.key, helloText(this.link.team, this.link.id, this.id)), phone: this.o.profile.phone });
   }
 
   private sendProfile(): void {
@@ -268,6 +268,9 @@ export class Agent extends EventEmitter {
       }
       case 'state':
         return this.setState(m.state);
+      case 'again':
+        if (m.snapshot && this.state) this.link.send({ type: 'snapshot', state: this.state });
+        return this.hello();
       case 'brief':
         return this.setBrief(m);
       case 'offer':
