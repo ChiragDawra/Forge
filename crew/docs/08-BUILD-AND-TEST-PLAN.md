@@ -14,7 +14,7 @@ Each stage ended with its tests passing before the next began.
 | 8 | Packages for three systems | P1 | all built on GitHub; only the one for Apple silicon was opened and used |
 | 9 | Identity keys, worker studio, effort, teams of 15 | O8, O9, G6 | done |
 | 10 | Phone page: signing in, steering, the code to scan | M1 to M4 | done; not on a real phone. The website is online |
-| 11 | Licence, notices, release workflow, sharing guide | P3 | done; [0.1.0](https://github.com/ChiragDawra/Forge/releases/tag/crew-v0.1.0) and [0.1.1](https://github.com/ChiragDawra/Forge/releases/tag/crew-v0.1.1) were made with it |
+| 11 | Licence, notices, release workflow, sharing guide | P3 | done; [0.1.0](https://github.com/ChiragDawra/Forge/releases/tag/crew-v0.1.0), [0.1.1](https://github.com/ChiragDawra/Forge/releases/tag/crew-v0.1.1) and [0.1.2](https://github.com/ChiragDawra/Forge/releases/tag/crew-v0.1.2) were made with it |
 
 The ids are those of the [requirements](02-PRD.md).
 
@@ -100,6 +100,20 @@ Version 0.1.1, 26 December 2026, on GitHub's computers:
 | [Installed from the files of the release](https://github.com/ChiragDawra/Forge/actions/runs/51913205455), then the app run | passed: dmg on both chips, exe, deb on Ubuntu 24.04 and 26.04, AppImage |
 | Installed over 0.1.0 | passed on Windows and Ubuntu 24.04; the folder with settings and teams stayed as it was |
 | [`npm run smoke -- --online`](https://github.com/ChiragDawra/Forge/actions/runs/51911946989) on macOS and three Ubuntu versions | passed. The code leads to the website. Going online took 61 to 65 s, and the other copy led 95 to 98 s after the main one was killed |
+
+Version 0.1.2, 30 December 2026:
+
+| Check | Result |
+|---|---|
+| `npm test` on [GitHub's computers](https://github.com/ChiragDawra/Forge/actions/runs/52793633520) | 220 passed on macOS and Linux, 209 on Windows |
+| [Installed from the files of the release](https://github.com/ChiragDawra/Forge/actions/runs/52795193368), then the app run | passed: dmg on both chips, exe, deb on Ubuntu 24.04 and 26.04, AppImage |
+| Installed over 0.1.1 | passed on Windows and Ubuntu 24.04; the folder with settings and teams stayed as it was |
+| Going online for real, from a Mac | worked twice out of two: after 137 s, and after 991 s with three addresses open. Both times a second copy joined over the internet, in about a second |
+| Going online with 0.1.1 on the same evening | failed three times out of three, after 92 to 95 s |
+| Going online on Ubuntu 24.04, installed app | passed: the address worked after 605 s, the page opened through it, and the other copy led 32 s after the main one was killed |
+| An invite for another network | after 8 s the message names both networks and says what to do |
+
+One of three runs of the same code failed at first: with 15 workers on one laptop, one of 20 tasks was done twice. Everything was merged. It passed when repeated, and 19 more times on a Mac, so the cause is not proven. See number 9 of the [next steps](09-IMPROVEMENT-PLAN.md).
 
 ## Not tested
 

@@ -67,17 +67,18 @@ Ordered by what could spoil a real hackathon.
 | 6 | See the changes of a task before it is merged | People trust agents more when they can look |
 | 7 | Tell the phone when somebody has to decide | Today the page has to be open to show a question |
 | 8 | "Go online" through a relay of our own, with an address that never changes | Quick tunnels come without a promise, and their addresses can take many minutes. The relay for Cloudflare's free plan is written and tested, but never deployed |
-| 9 | Look for new versions | Teams with mixed versions are the most likely source of odd errors |
-| 10 | Templates for goals, such as "web app with login" | Good contracts are the hard part of a plan |
+| 9 | Try a push again before a finished task is given back | When the one `git push` after the work fails, or a merge fails for a reason other than a conflict, a worker does the task again and uses tokens again. Seen by reading the code after a test in which one of 20 tasks was done twice |
+| 10 | Look for new versions | Teams with mixed versions are the most likely source of odd errors |
+| 11 | Templates for goals, such as "web app with login" | Good contracts are the hard part of a plan |
 
 ### Later: good, but not urgent
 
 | | What | Why it can wait |
 |---|---|---|
-| 11 | Signed installers | Costs money every year. "Open Anyway" works |
-| 12 | A terminal view per worker, like Munder has | Needs a native module for each system. The live list of actions covers most of it |
-| 13 | Scenes made in Blender | The table is drawn by code, needs no image files and stays sharp. 3D models would be a second way to draw the same state, so nothing else has to change |
-| 14 | Several rooms or teams at the same time | One team per app is enough for a hackathon |
+| 12 | Signed installers | Costs money every year. "Open Anyway" works |
+| 13 | A terminal view per worker, like Munder has | Needs a native module for each system. The live list of actions covers most of it |
+| 14 | Scenes made in Blender | The table is drawn by code, needs no image files and stays sharp. 3D models would be a second way to draw the same state, so nothing else has to change |
+| 15 | Several rooms or teams at the same time | One team per app is enough for a hackathon |
 
 ## 5. What I would not build
 

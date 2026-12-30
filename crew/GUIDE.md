@@ -129,7 +129,7 @@ brew install cloudflared
 winget install Cloudflare.cloudflared
 ```
 
-Then choose "Online", or press "Go online" under Invite or Phone later. The team starts at once, and the address follows: mostly within a minute, but when Cloudflare is busy it can take ten minutes or more. The app waits in the background, and the new link appears under Invite. Until then the link works on your own network only. The address is a new one each time. Cloudflare offers these [quick tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for tests and development, without any promise that they stay up. Install it on a second laptop too, in case the main one drops out.
+Then choose "Online", or press "Go online" under Invite or Phone later. The team starts at once, and the address follows: within a minute on good days, but at the end of December 2026 it took between 2 and 17 minutes, because Cloudflare publishes new addresses late. The app waits in the background, and the new link appears under Invite. Until then the link works on your own network only. The address is a new one each time. Cloudflare offers these [quick tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for tests and development, without any promise that they stay up. Install it on a second laptop too, in case the main one drops out.
 
 **Your own meeting server on Cloudflare:**
 
