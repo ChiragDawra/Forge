@@ -119,7 +119,7 @@ Whichever you choose, only encrypted messages pass through. The code goes throug
 
 **One link for everybody.** The invite link holds every address of the main laptop. The app tries them all at once, takes the first that answers, and keeps trying for 20 seconds when nobody does. Joining takes well under a second when the main laptop can be reached, and it does not disturb the people who are already there. When the main laptop gets a new address, or somebody changes the Wi-Fi, the laptops find each other again by themselves.
 
-**Same network.** Some guest networks do not let laptops talk to each other. If joining fails, use a phone's hotspot or go online. macOS asks once whether the app may use the local network: allow it.
+**Same network.** Some guest networks do not let laptops talk to each other. If joining fails, use a phone's hotspot or go online. macOS and Windows can ask once whether the app may use the network or accept connections: allow it, above all on the main laptop. On Windows allow public networks too, because the Wi-Fi of a venue mostly counts as one.
 
 **Online.** Install `cloudflared` on the laptop that runs the team:
 
